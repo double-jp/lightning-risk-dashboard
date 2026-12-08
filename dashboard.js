@@ -53,7 +53,7 @@ dash.draw('nav', (el) => {
   for (const b of el.querySelectorAll('[data-go]')) { if (b.dataset.go === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   for (const s of document.querySelectorAll('[data-view]')) s.hidden = s.dataset.view !== v;
   document.querySelector('.tb-period').hidden = !PERIOD_VIEWS.has(v);
-  document.title = VIEWS[v] + ' · 전국 시군구 낙뢰 리스크 관리 대시보드';
+  document.title = VIEWS[v] + ' · StrikeGrid';
 });
 dash.draw('view-title', (el) => { el.textContent = VIEWS[curView()]; });
 // 작은 추세선: 값 배열을 선으로, 마지막 점 강조

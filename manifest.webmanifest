@@ -1,6 +1,6 @@
 {
-  "name": "전국 낙뢰 리스크 관리 대시보드",
-  "short_name": "낙뢰 리스크",
+  "name": "StrikeGrid · 전국 낙뢰 리스크 관리",
+  "short_name": "StrikeGrid",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
