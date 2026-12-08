@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전국 시군구 낙뢰 리스크 관리 대시보드 (2022~2026)</title>
+<meta name="theme-color" content="#2f6fdb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="theme.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="dash-shim.js"></script>
+<style>
+.lg-wrap{display:flex;flex-direction:column;gap:var(--cds-gap-xl);font-family:var(--font-anthropic-sans);color:var(--color-fg)}
+.lg-title{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0}
+.lg-sub{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:var(--cds-gap-xs) 0 0}
+.lg-lede{font-size:var(--cds-font-size-body);line-height:1.6;margin:var(--cds-gap-sm) 0 0}
+.lg-lede b{font-weight:var(--cds-font-weight-medium)}
+.lg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--cds-gap-md)}
+.lg-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);min-width:0}
+.lg-k-label{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.lg-k-val{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);font-variant-numeric:tabular-nums;margin:var(--cds-gap-xs) 0}
+.lg-k-note{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);font-variant-numeric:tabular-nums}
+.lg-bad{color:var(--color-bad)}
+.lg-h{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-xs)}
+.lg-cap{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin:0 0 var(--cds-gap-md)}
+.lg-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--cds-gap-lg)}
+.lg-chart{position:relative;min-height:240px;width:100%}
+.lg-chart.tall{min-height:560px}
+.lg-chart svg{display:block;overflow:visible}
+.lg-chart .tick text{fill:var(--cds-text-secondary);font-size:var(--cds-font-size-caption);font-family:var(--font-anthropic-sans)}
+.lg-chart .domain,.lg-chart .tick line{stroke:var(--cds-chart-axis)}
+.lg-chart .grid line{stroke:var(--cds-chart-grid)}
+.lg-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:var(--cds-pad-xs) var(--cds-pad-sm);font-size:var(--cds-font-size-caption);white-space:nowrap;z-index:5;font-variant-numeric:tabular-nums}
+.lg-tip .t{color:var(--cds-text-secondary)}
+.lg-legend{display:flex;gap:var(--cds-gap-md);flex-wrap:wrap;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-bottom:var(--cds-gap-sm)}
+.lg-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.lg-sw.g1{background:var(--cds-chart-status-critical)}
+.lg-sw.g2{background:var(--color-warn)}
+.lg-sw.g3{background:var(--cds-chart-muted)}
+.lg-tablewrap{overflow-x:auto}
+.lg-table{border-collapse:collapse;width:100%;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.lg-table th,.lg-table td{padding:var(--cds-pad-xs) var(--cds-pad-sm);border-bottom:1px solid var(--color-border-line);text-align:right;white-space:nowrap}
+.lg-table th{color:var(--color-fg-muted);font-weight:var(--cds-font-weight-medium)}
+.lg-table th.l,.lg-table td.l{text-align:left}
+.lg-pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:var(--cds-font-size-caption);border:1px solid currentColor}
+.lg-pill.g1{color:var(--color-bad)}
+.lg-pill.g2{color:var(--color-warn)}
+.lg-pill.g3{color:var(--color-fg-muted)}
+.lg-std td{white-space:normal;text-align:left;vertical-align:top;line-height:1.5}
+.lg-std th{text-align:left}
+.lg-details summary{cursor:pointer;font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium)}
+.lg-details ul{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);line-height:1.7;padding-left:1.2em}
+.lg-zoom path,.lg-zoom rect{vector-effect:non-scaling-stroke}
+.lg-chart svg:has(.lg-zoom){cursor:grab;overflow:hidden}
+.lg-err{color:var(--color-bad);font-size:var(--cds-font-size-caption)}
+</style>
+</head>
+<body>
+<div class="lg-wrap" data-read lang="ko">
+  <header id="lg-head">
+    <h1 class="lg-title">전국 시군구 낙뢰 리스크 관리 대시보드</h1>
+    <p class="lg-sub">전기·통신설비 운용안정화 관점 · 기상청 API허브 행정구역별 낙뢰 발생 통계 · <span data-draw="k-range">—</span></p>
+    <div class="lg-legend" id="lg-region" style="align-items:center;margin-top:var(--cds-gap-sm)">
+      <span data-draw="region-btns" role="group" aria-label="권역 선택" style="display:flex;gap:var(--cds-gap-xs);flex-wrap:wrap"></span>
+      <label>시도 <select class="dash-select" data-draw="sido" aria-label="시도 선택"></select></label>
+      <span>권역 버튼이나 전국 지도에서 권역을 누르면 그 권역 지도·지표·목록으로 바뀌고, 전국을 누르면 돌아옵니다. 지도는 마우스 휠이나 오른쪽 위 +/− 버튼으로 확대하고 드래그로 옮깁니다.</span>
+    </div>
+    <p class="lg-lede" id="lg-lede">분석 기간 <b data-draw="sido-label">—</b> 낙뢰 <b data-draw="lede-total" class="dash-skeleton">—</b>건 중 <b data-draw="lede-share" class="dash-skeleton">—</b>%가 7~9월에 몰렸고, 종합 점수 기준 위험 등급은 <b data-draw="lede-top" class="dash-skeleton">—</b> 등 <b data-draw="lede-n" class="dash-skeleton">—</b>개 시군구입니다.</p>
+  </header>
+
+  <section class="lg-kpis" id="lg-kpis">
+    <div class="lg-card" id="kpi-total">
+      <div class="lg-k-label">분석 기간 낙뢰 총계</div>
+      <div class="lg-k-val"><span data-draw="k-total" class="dash-skeleton">—</span>건</div>
+      <div class="lg-k-note" data-draw="k-years">—</div>
+    </div>
+    <div class="lg-card" id="kpi-summer">
+      <div class="lg-k-label">7~9월 집중도</div>
+      <div class="lg-k-val"><span data-draw="k-share" class="dash-skeleton">—</span>%</div>
+      <div class="lg-k-note">전체 기간 낙뢰 중 7·8·9월 발생 비중</div>
+    </div>
+    <div class="lg-card" id="kpi-peak">
+      <div class="lg-k-label">최다 발생 월</div>
+      <div class="lg-k-val"><span data-draw="k-peak" class="dash-skeleton">—</span></div>
+      <div class="lg-k-note"><span data-draw="k-peakn">—</span>건 · 한 달에 전체 기간 총량의 <span data-draw="k-peaksh">—</span>%</div>
+    </div>
+    <div class="lg-card" id="kpi-danger">
+      <div class="lg-k-label">위험 등급 시군구</div>
+      <div class="lg-k-val lg-bad"><span data-draw="k-danger" class="dash-skeleton">—</span>곳</div>
+      <div class="lg-k-note"><span data-draw="k-nsgg">—</span>개 시군구 중</div>
+    </div>
+  </section>
+
+  <section class="lg-card" id="sec-trend">
+    <h2 class="lg-h">월별 낙뢰 발생 추이</h2>
+    <p class="lg-cap">선택 지역 시군구 합계, 단위: 건. 진한 막대는 7~9월. 연도별 편차가 매우 커서 단일 연도만 보면 리스크를 과소·과대평가할 수 있습니다.</p>
+    <div class="lg-chart dash-skeleton" data-draw="trend"></div>
+  </section>
+
+  <section class="lg-card" id="sec-season">
+    <h2 class="lg-h">계절 분포: 언제 대비해야 하나</h2>
+    <p class="lg-cap">월별 전체 기간 누적 건수와 비중. 사전 점검은 낙뢰가 늘기 전인 5~6월에 끝내야 합니다.</p>
+    <div class="lg-chart dash-skeleton" data-draw="season"></div>
+  </section>
+
+  <section class="lg-card" id="sec-table">
+    <h2 class="lg-h">시군구별 관리 등급표</h2>
+    <p class="lg-cap">종합 점수 = 낙뢰밀도 40 + 최대월 밀도 30 + 연도별 반복성 30 (100점 만점). 선택 지역 순위 상위 약 27% <span class="lg-pill g1">위험</span>, 다음 약 36% <span class="lg-pill g2">주의</span>, 나머지 <span class="lg-pill g3">관심</span> (경남 22곳이면 1~6위·7~14위·15~22위). 낙뢰밀도 = 연평균 건수 ÷ 면적(회/km²·년). 반복성 = 해당 연도 밀도가 선택 지역 중앙값을 넘은 연수(최대 분석 연수).</p>
+    <div class="lg-tablewrap">
+      <table class="lg-table">
+        <thead><tr>
+          <th>순위</th><th class="l">시군구</th><th class="l">등급</th><th>점수</th><th>낙뢰밀도</th><th>기간 합계</th>
+          <th class="l">연도별 건수</th><th class="l">최다 월</th><th>최다 월 건수</th><th>반복성</th>
+        </tr></thead>
+        <tbody data-draw="table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="lg-card" id="sec-period">
+    <h2 class="lg-h">기간별 낙뢰 분포와 5km 격자 밀도 지도</h2>
+    <p class="lg-cap">여기서 고른 기간이 아래 정밀 분석(핵심 지표·시간대·강도 구성)과 읍면동 등급에 모두 적용됩니다. 시작·끝 월을 고르거나 막대를 누르면 그 달만 봅니다. 지도는 전체 기간이면 약 5km 격자별 연평균 건수(6단계 기준 지도), 기간을 고르면 그 기간 격자별 건수를 보여 줍니다. 위쪽 시군구 리스크 점수는 기간과 상관없이 그대로입니다.</p>
+    <div class="lg-legend" style="align-items:center">
+      <label>시작 월 <select class="dash-select" data-draw="per-start" aria-label="시작 월"></select></label>
+      <label>끝 월 <select class="dash-select" data-draw="per-end" aria-label="끝 월"></select></label>
+      <button type="button" class="lg-pill g3" id="per-reset" style="background:none;cursor:pointer">전체 기간</button>
+    </div>
+    <p class="lg-lede" id="per-summary"><b data-draw="per-label">—</b>: 개별 관측 <b data-draw="per-pts">—</b>건 (낙뢰가 있었던 5km 격자 <b data-draw="per-cells">—</b>곳) · 행정구역 통계 <b data-draw="per-off">—</b>건, 많은 시군구 <b data-draw="per-top">—</b></p>
+    <div class="lg-chart dash-skeleton" data-draw="per-bars" style="min-height:160px"></div>
+    <div class="lg-legend" data-draw="per-legend"></div>
+    <div class="lg-chart dash-skeleton" id="per-map" data-draw="per-map" style="min-height:420px"></div>
+  </section>
+
+  <section class="lg-wrap" id="sec-pt">
+    <div>
+      <h2 class="lg-h">낙뢰 개별 관측 정밀 분석 · <span data-draw="per-label">—</span></h2>
+      <p class="lg-cap">기상청 낙뢰 개별 관측(위치·강도·극성) <span data-draw="pt-n" class="dash-skeleton">—</span>건 기준. 같은 기간 행정구역 통계의 <span data-draw="pt-ratio">—</span>배로 집계 방식이 달라 건수·순위는 행정구역 통계를 쓰고, 이 절은 비중·분포만 봅니다.</p>
+    </div>
+    <div class="lg-kpis" id="pt-kpis">
+      <div class="lg-card">
+        <div class="lg-k-label">고강도(30kA 이상) 비중</div>
+        <div class="lg-k-val lg-bad"><span data-draw="pt-hi" class="dash-skeleton">—</span>%</div>
+        <div class="lg-k-note">최대 <span data-draw="pt-max">—</span></div>
+      </div>
+      <div class="lg-card">
+        <div class="lg-k-label">양극성(+) 낙뢰 비중</div>
+        <div class="lg-k-val"><span data-draw="pt-pos" class="dash-skeleton">—</span>%</div>
+        <div class="lg-k-note">전하량이 커 설비 피해 위험이 큰 유형</div>
+      </div>
+      <div class="lg-card">
+        <div class="lg-k-label">15~19시 집중도</div>
+        <div class="lg-k-val"><span data-draw="pt-pm" class="dash-skeleton">—</span>%</div>
+        <div class="lg-k-note">하루 중 5시간에 몰린 비중</div>
+      </div>
+      <div class="lg-card">
+        <div class="lg-k-label">야간(0~5시) 비중</div>
+        <div class="lg-k-val"><span data-draw="pt-night" class="dash-skeleton">—</span>%</div>
+        <div class="lg-k-note">야간 대기 인력 지정 근거</div>
+      </div>
+    </div>
+    <div class="lg-card" id="sec-hourly">
+      <h2 class="lg-h">시간대별 낙뢰 분포</h2>
+      <p class="lg-cap">선택 기간, 시각(KST)별 비중. 진한 막대는 15~19시. 오후 대기에 더해 새벽 시간대에도 낙뢰가 꾸준히 발생합니다.</p>
+      <div class="lg-chart dash-skeleton" data-draw="pt-hourly"></div>
+    </div>
+    <div class="lg-card" id="sec-intensity">
+      <h2 class="lg-h">시군구별 낙뢰 강도 구성</h2>
+      <p class="lg-cap">선택 기간 개별 관측 기준, 고강도(30kA 이상) 비중이 큰 순. 비중은 시군구 안에서의 비율이라 건수는 행정구역 통계와 다릅니다.</p>
+      <div class="lg-tablewrap" style="max-height:480px;overflow-y:auto">
+        <table class="lg-table" id="int-table">
+          <thead><tr>
+            <th class="l">시군구</th><th>고강도 비중(%)</th><th>관측 건수</th><th>10kA 미만</th><th>10~30kA</th>
+            <th>30~50kA</th><th>50kA 이상</th><th>양극성(%)</th><th>평균 kA</th><th>최대 kA</th>
+          </tr></thead>
+          <tbody data-draw="int-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="lg-card" id="sec-emd">
+    <h2 class="lg-h">읍면동별 고강도 낙뢰 노출 (전원설비 보강 대상 선정용) · <span data-draw="per-label">—</span></h2>
+    <p class="lg-cap">선택 지역 읍면동을 선택 기간의 고강도(30kA 이상) 낙뢰 밀도(회/km²·년, 연환산)로 순위를 매겼습니다. 한두 달만 고르면 표본이 적어 순위가 크게 흔들리니, 보강 대상은 전체 기간이나 여러 해의 같은 철을 함께 보고 정하십시오. 면적이 작은 동은 몇 건만으로 값이 크게 튀므로 소속 시군구 평균 쪽으로 보정했습니다. 선택 지역(전국 또는 시도) 순위 상위 10%는 위험, 다음 20%는 주의입니다.</p>
+    <div class="lg-legend" style="align-items:center">
+      <label>시군구 <select class="dash-select" data-draw="emd-sgg" aria-label="시군구 선택"></select></label>
+      <span>선택 지역: 위험 <b data-draw="emd-n1">—</b>곳 · 주의 <b data-draw="emd-n2">—</b>곳 / 전체 <b data-draw="emd-n0">—</b>곳</span>
+    </div>
+    <div class="lg-legend"><span><i class="lg-sw g1"></i>위험 (선택 지역 상위 10%)</span><span><i class="lg-sw g2"></i>주의 (상위 10~30%)</span><span><i class="lg-sw g3"></i>관심</span></div>
+    <div class="lg-legend" data-draw="emd-ov" role="group" aria-label="지도에 겹쳐 볼 정전 자료" style="align-items:center"></div>
+    <p class="lg-cap" data-draw="emd-ov-sum"></p>
+    <div class="lg-grid2">
+      <div class="lg-chart dash-skeleton" id="emd-map" data-draw="emd-map" style="min-height:420px"></div>
+      <div>
+        <p class="lg-cap" data-draw="emd-tcap">—</p>
+        <div class="lg-tablewrap" style="max-height:480px;overflow-y:auto">
+          <table class="lg-table" id="emd-table">
+            <thead><tr>
+              <th>순위</th><th class="l">시군구</th><th class="l">읍면동</th><th class="l">등급</th><th>고강도 밀도(보정)</th>
+              <th>30kA+ 건수</th><th>50kA+ 건수</th><th>전체 건수</th><th>면적(km²)</th><th>최대 kA</th>
+            </tr></thead>
+            <tbody data-draw="emd-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lg-card" id="sec-outage">
+    <h2 class="lg-h">정전 기록과 낙뢰의 시기적 겹침 · <span data-draw="sido-label">—</span></h2>
+    <p class="lg-cap">두 자료 모두 정전 원인을 낙뢰로 확인한 기록은 아닙니다. 대신 정전 무렵 주변에 낙뢰가 있었는지를 두 단계로 봅니다. <span class="lg-pill g1">근접 동시</span> 정전 3시간 전~1시간 뒤, 반경 10km 안 낙뢰. <span class="lg-pill g2">시기 유사</span> 정전 전후 12시간, 반경 30km 안 낙뢰. 낙뢰가 원인일 가능성을 유추할 수 있는 정도의 근거로 쓰십시오.</p>
+    <h3 class="lg-h" style="font-size:var(--cds-font-size-body)">① 재난문자 정전 안내</h3>
+    <p class="lg-cap">행정안전부 긴급재난문자 공개 목록(2023년 하반기부터 공개)의 선택 지역 정전 안내 <b data-draw="out-n">—</b>건 중 근접 동시 <b data-draw="out-l">—</b>건, 시기 유사 <b data-draw="out-w">—</b>건. 재난문자는 큰 정전만 알리므로 실제 정전의 일부입니다. 경남은 사람이 읽고 고른 목록이고, 다른 지역은 '정전 발생·복구' 문구와 발송기관·읍면동 이름으로 자동 분류해 일부 빠지거나 위치가 시 단위로 잡힌 건이 있습니다. 사천정수장 정전(2026.9.12, 단수 안내)은 위치가 불분명해 뺐습니다.</p>
+    <div class="lg-tablewrap" style="max-height:480px;overflow-y:auto">
+      <table class="lg-table lg-std" id="out-table">
+        <thead><tr>
+          <th>발생</th><th>시군구</th><th>읍면동</th><th>낙뢰 겹침</th><th>10km 낙뢰</th><th>30kA+</th><th>최대 kA</th><th>30km·12h 낙뢰</th><th>재난문자 내용</th>
+        </tr></thead>
+        <tbody data-draw="out-table"></tbody>
+      </table>
+    </div>
+    <h3 class="lg-h" style="font-size:var(--cds-font-size-body);margin-top:var(--cds-gap-lg)">② 행정안전부 정전정보</h3>
+    <p class="lg-cap">행정안전부 정전정보(DSSP-IF-10905)의 선택 지역 정전 <b data-draw="io-n">—</b>건(2022년 이후, 위치는 우편번호 중심) 중 낙뢰 관측과 맞춰 볼 수 있는 <b data-draw="io-c">—</b>건에서 근접 동시 <b data-draw="io-l">—</b>건, 시기 유사 <b data-draw="io-w">—</b>건입니다. 원인 항목이 없고, 같은 시각 여러 시군에 동일 가구 수로 입력된 훈련·시험성 기록이 섞여 있어 겹친 건만 아래에 보입니다.</p>
+    <div class="lg-tablewrap" style="max-height:480px;overflow-y:auto">
+      <table class="lg-table" id="io-table">
+        <thead><tr>
+          <th class="l">시작</th><th class="l">시군구</th><th class="l">읍면동</th><th class="l">낙뢰 겹침</th><th>정전 가구</th><th>지속(분)</th><th>10km 낙뢰</th><th>30km·12h 낙뢰</th><th>최대 kA</th>
+        </tr></thead>
+        <tbody data-draw="io-table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="lg-card" id="sec-std">
+    <h2 class="lg-h">등급별 설비 관리 기준 (권고안)</h2>
+    <p class="lg-cap">기지국·중계기·정류기 등 현장 전원·통신설비 대상. 팀 운영 여건에 맞춰 조정해 쓰십시오.</p>
+    <div class="lg-tablewrap">
+      <table class="lg-table lg-std">
+        <thead><tr><th>등급</th><th>사전 점검 (5~6월)</th><th>하절기 운용 (7~9월)</th><th>낙뢰 발생 후 조치</th></tr></thead>
+        <tbody>
+          <tr><td><span class="lg-pill g1">위험</span></td><td>5월 중 접지저항 측정, 서지보호기(SPD) 전수 점검·노후품 교체</td><td>낙뢰 예보일 대기 인력 지정, 월 1회 정류기·SPD 상태 확인</td><td>관할 지역 낙뢰 후 48시간 안에 국소 장애·SPD 동작 여부 확인</td></tr>
+          <tr><td><span class="lg-pill g2">주의</span></td><td>6월 중 취약 국소 우선 SPD 표본 점검</td><td>8월 집중 모니터링, 장애 알람 시 낙뢰 여부 우선 확인</td><td>장애 발생 시 낙뢰 연관성 기록</td></tr>
+          <tr><td><span class="lg-pill g3">관심</span></td><td>정기 점검에 포함</td><td>평상 운용</td><td>장애 발생 시 낙뢰 연관성 기록</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="lg-details" id="sec-method">
+    <summary>산출 방법과 유의 사항</summary>
+    <ul>
+      <li>원자료: 기상청 API허브 행정구역별 낙뢰 발생 정보(lgt_admndst_cnt, 월 단위) 전국 시군구. 현행 이름(전남광주통합특별시, 인천 개편 구 등)을 통계청 2018 경계 시군구로 맞췄고, 2026년 개편으로 나눌 수 없는 인천 중구·동구는 한 줄로 묶었습니다. 이 통계는 2022년 1월부터 제공되어 분석 기간도 2022년 1월에 시작합니다. 마지막 달은 갱신 시점까지만 들어 있을 수 있습니다.</li>
+      <li>낙뢰밀도 = 기간 합계 ÷ (개월 수 ÷ 12) ÷ 면적. 면적은 통계청 2018 경계에서 계산한 값입니다.</li>
+      <li>종합 점수 = 낙뢰밀도 백분위×40 + 최대월 밀도 백분위×30 + (반복 연수÷분석 연수)×30. 선택 지역 순위 상위 6/22(약 27%) 위험, 14/22까지 주의, 나머지 관심.</li>
+      <li>면적이 작은 도심 구 지역은 한 번의 뇌우만으로 밀도가 크게 오르므로, 반복성과 최다 월을 함께 확인하십시오.</li>
+      <li>정밀 분석 절은 기상청 낙뢰 개별 관측(lgt_pnt, 6시간 창 단위 조회)을 시군구 경계(통계청 2018 공개 경계) 안에 든 것만 남겨 집계했습니다. 강도는 관측 전류(kA)의 절댓값, 부호가 극성입니다.</li>
+      <li>개별 관측 건수는 행정구역 통계보다 많습니다(시군구별 1.1~1.9배). 관측 단위(스트로크·플래시) 집계 차이로 보이며 정확히 맞출 규칙은 확인되지 않아, 이 자료는 비중·분포에만 쓰고 건수·등급은 행정구역 통계를 기준으로 합니다.</li>
+      <li>읍면동 경계는 통계청 2018년 기준이라 그 뒤 분동·통합된 곳은 옛 경계로 집계됩니다. 보정 밀도 = (해당 동 30kA+ 건수 + 10km² × 소속 시군구 평균 밀도) ÷ (면적 + 10km²) ÷ (선택 기간 개월 수 ÷ 12). 동끼리 비교하는 상대 지표로 쓰십시오.</li>
+      <li>정전 위치: 행안부 정전정보는 우편번호 중심점(GeoNames), 재난문자는 문자에 나온 첫 읍면동 중심점이라 실제 지점과 수 km 차이가 날 수 있습니다.</li>
+      <li>국소 좌표와 장애 이력이 있으면 국소별 반경 내 고강도 낙뢰 노출 횟수로 확장할 수 있습니다.</li>
+    </ul>
+  </details>
+</div>
+<script src="dashboard.js"></script>
+</body>
+</html>

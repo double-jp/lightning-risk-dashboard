@@ -1,0 +1,24 @@
+/* Claude 대시보드 테마 변수를 대신하는 값 */
+:root{
+  --font-anthropic-sans:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --font-anthropic-serif:"Noto Serif KR","Batang",serif;
+  --cds-gap-xs:4px;--cds-gap-sm:8px;--cds-gap-md:12px;--cds-gap-lg:16px;--cds-gap-xl:24px;
+  --cds-pad-xs:4px;--cds-pad-sm:8px;--cds-pad-lg:16px;--cds-radius:8px;
+  --cds-font-size-title:28px;--cds-font-size-heading:18px;--cds-font-size-body:15px;--cds-font-size-caption:12.5px;
+  --cds-font-weight-medium:600;
+  --color-fg:#1f2328;--color-fg-muted:#5f6670;--color-panel:#fff;--color-border-line:#e3e6ea;
+  --color-bad:#c62828;--color-warn:#d97a00;
+  --cds-chart-status-critical:#c62828;--cds-chart-muted:#c8ccd2;--cds-text-secondary:#5f6670;
+  --cds-chart-axis:#c3c8cf;--cds-chart-grid:#eef0f3;
+  --cds-surface-popover:#fff;--cds-border:#d0d7de;--cds-shadow-popover:0 4px 12px rgba(0,0,0,.12);
+}
+@media (prefers-color-scheme:dark){:root{
+  --color-fg:#e6e8eb;--color-fg-muted:#a0a7b0;--color-panel:#1c1f24;--color-border-line:#30353c;
+  --cds-chart-muted:#4a5059;--cds-text-secondary:#a0a7b0;--cds-chart-axis:#4a5059;--cds-chart-grid:#2a2e34;
+  --cds-surface-popover:#24282e;--cds-border:#3a4048;
+}body{background:#121417}}
+body{margin:0;background:#f5f6f8;padding:24px;font-family:var(--font-anthropic-sans)}
+body>.lg-wrap{max-width:1280px;margin:0 auto}
+.dash-select{font:inherit;font-size:var(--cds-font-size-caption);padding:3px 6px;border:1px solid var(--cds-border);border-radius:6px;background:var(--color-panel);color:var(--color-fg)}
+.dash-skeleton{opacity:.45}
+@media (max-width:600px){body{padding:12px}}
