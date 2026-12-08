@@ -49,7 +49,16 @@ body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(-
 .seg{display:inline-flex;background:var(--color-panel);border:1px solid var(--cds-border);border-radius:8px;padding:2px}
 .seg button{border:0;background:none;font:inherit;font-size:13px;color:var(--color-fg-muted);padding:5px 11px;border-radius:6px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--storm);color:#fff;font-weight:600}
-.seg:empty{display:none}
+/* 시도 드롭다운: 펼치면 체크박스로 여러 개 선택 */
+.dd{position:relative}
+.dd summary{list-style:none;cursor:pointer;font-size:13px;padding:5px 10px;border:1px solid var(--cds-border);border-radius:8px;background:var(--color-panel);color:var(--color-fg);white-space:nowrap}
+.dd summary::-webkit-details-marker{display:none}
+.dd summary::after{content:"▾";margin-left:8px;color:var(--color-fg-muted)}
+.dd[open] summary{border-color:var(--storm)}
+.dd-list{position:absolute;top:calc(100% + 4px);right:0;z-index:40;min-width:180px;max-height:340px;overflow:auto;display:flex;flex-direction:column;padding:6px;background:var(--cds-surface-popover);border:1px solid var(--cds-border);border-radius:8px;box-shadow:var(--cds-shadow-popover)}
+.dd-list label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px;white-space:nowrap}
+.dd-list label:hover{background:color-mix(in srgb,var(--color-fg) 6%,transparent)}
+.dd-list label:first-child{font-weight:600;border-bottom:1px solid var(--color-border-line);border-radius:6px 6px 0 0;margin-bottom:2px}
 .content{padding:22px 28px 40px;max-width:1440px;width:100%}
 .view{display:flex;flex-direction:column;gap:var(--cds-gap-lg)}
 .view[hidden]{display:none}

@@ -86,21 +86,28 @@ dash.calc('outage_sel', { inputs: ['outage'], fn: (outage) => bySido(outage) });
 dash.calc('outage_ioep_sel', { inputs: ['outage_ioep'], fn: (outage_ioep) => bySido(outage_ioep) });
 dash.calc('sgg_bnd', { inputs: ['gn_boundary'], fn: (gn_boundary) => fcBySido(gn_boundary) });
 dash.calc('emd_bnd', { inputs: ['emd_boundary'], fn: (emd_boundary) => fcBySido(emd_boundary) });
-// 권역을 고르면 그 안의 시도를 칩으로 여러 개 켜고 끔. 전국일 때는 비워 둠
+// 시도 드롭다운: 고른 권역(없으면 전국)의 시도를 체크박스로 여러 개 켜고 끔. 맨 위 '전체'는 모두 해제
 dash.draw('sido', (el) => {
   const g = dash.data('monthly'), rg = dash.params().region || '';
-  if (!rg || g.status !== 'ok') { el.replaceChildren(); return; }
-  const names = [...new Set(g.data.map((r) => r.sido))].filter((s) => REGION_OF[s] === rg).sort((a, b) => a.localeCompare(b, 'ko'));
+  if (g.status !== 'ok') { el.replaceChildren(); return; }
+  const names = [...new Set(g.data.map((r) => r.sido))].filter((s) => s && (!rg || REGION_OF[s] === rg)).sort((a, b) => a.localeCompare(b, 'ko'));
   const cur = lgSidos();
-  const chip = (label, on, next) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(on));
-    b.onclick = () => dash.setParams({ sido: next.join(',') || null, sgg: null }); return b;
+  const row = (label, on, next) => {
+    const l = document.createElement('label'), c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = on; c.onchange = () => dash.setParams({ sido: next.join(',') || null, sgg: null });
+    l.append(c, label); return l;
   };
-  el.replaceChildren(chip(rg + ' 전체', !cur.length, []), ...names.map((s) => {
+  el.replaceChildren(row((rg || '전국') + ' 전체', !cur.length, []), ...names.map((s) => {
     const on = cur.includes(s);
-    return chip(s, on, on ? cur.filter((x) => x !== s) : names.filter((x) => x === s || cur.includes(x)));
+    return row(s, on, on ? cur.filter((x) => x !== s) : names.filter((x) => x === s || cur.includes(x)));
   }));
 });
+dash.draw('sido-sum', (el) => {
+  const ss = lgSidos();
+  el.textContent = !ss.length ? (dash.params().region || '전국') + ' 전체' : ss.length > 3 ? ss[0] + ' 외 ' + (ss.length - 1) + '곳' : ss.join('·');
+});
+// 드롭다운 밖을 누르면 닫음
+document.addEventListener('click', (ev) => document.querySelectorAll('.dd[open]').forEach((d) => { if (!d.contains(ev.target)) d.open = false; }));
 dash.draw('sido-label', (el) => { el.textContent = lgWhere(); });
 
 // 기간 선택(pstart·pend, YYYYMM)은 화면 필터. 비어 있으면 전체 기간
