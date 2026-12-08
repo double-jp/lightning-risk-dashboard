@@ -37,11 +37,37 @@ window.lgZoom = (el, svg, W, H) => queueMicrotask(() => {
   }
   el.appendChild(bar);
 });
+// 메뉴: view 파라미터로 화면 하나만 보임. nav가 문서 앞쪽이라 다른 그림보다 먼저 돌아 숨길 화면을 정함
+const VIEWS = { overview: '개요', grade: '시군구 등급', map: '기간·격자 지도', detail: '관측 정밀 분석', emd: '읍면동 노출', outage: '정전 연관', method: '관리 기준·방법' };
+const PERIOD_VIEWS = new Set(['map', 'detail', 'emd']);
+const curView = () => VIEWS[dash.params().view] ? dash.params().view : 'overview';
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-go]');
+  if (b) { dash.setParams({ view: b.dataset.go === 'overview' ? null : b.dataset.go }); scrollTo(0, 0); }
+});
+dash.draw('nav', (el) => {
+  const v = curView();
+  for (const b of el.querySelectorAll('[data-go]')) { if (b.dataset.go === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  for (const s of document.querySelectorAll('[data-view]')) s.hidden = s.dataset.view !== v;
+  document.querySelector('.tb-period').hidden = !PERIOD_VIEWS.has(v);
+  document.title = VIEWS[v] + ' · 전국 시군구 낙뢰 리스크 관리 대시보드';
+});
+dash.draw('view-title', (el) => { el.textContent = VIEWS[curView()]; });
+// 작은 추세선: 값 배열을 선으로, 마지막 점 강조
+window.lgSpark = (vals, w, h, color) => {
+  const x = d3.scaleLinear().domain([0, vals.length - 1]).range([2, w - 3]);
+  const y = d3.scaleLinear().domain([0, d3.max(vals) || 1]).range([h - 2, 2]);
+  const svg = d3.create('svg').attr('class', 'spark').attr('width', w).attr('height', h).attr('aria-hidden', 'true');
+  svg.append('path').attr('d', d3.area().x((d, i) => x(i)).y0(h - 2).y1(y)(vals)).style('fill', color).style('fill-opacity', 0.12);
+  svg.append('path').attr('d', d3.line().x((d, i) => x(i)).y(y)(vals)).style('fill', 'none').style('stroke', color).style('stroke-width', 1.6).style('stroke-linejoin', 'round');
+  svg.selectAll('circle').data(vals).join('circle').attr('cx', (d, i) => x(i)).attr('cy', y).attr('r', (d, i) => i === vals.length - 1 ? 2.4 : 1.3).style('fill', color);
+  return svg.node();
+};
 dash.draw('region-btns', (el) => {
   const cur = dash.params().region || '';
   el.replaceChildren(...['', ...Object.keys(REGIONS)].map((g) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'lg-pill ' + (g === cur ? 'g1' : 'g3'); b.style.cssText = 'background:none;cursor:pointer';
+    b.type = 'button';
     b.textContent = g || '전국'; b.setAttribute('aria-pressed', String(g === cur));
     b.onclick = () => dash.setParams({ region: g || null, sido: null, sgg: null });
     return b;
@@ -286,7 +312,7 @@ dash.calc('district_risk', {
       rank: i + 1, cd: o.cd, name: o.name,
       grade: i + 1 <= cut[0] ? '위험' : i + 1 <= cut[1] ? '주의' : '관심',
       score: o.score, dens: Math.round(o.dens * 100) / 100, total: o.total,
-      year_list: years.map((y) => y + ' ' + d3.format(',')(o.byYear[y] || 0)).join(' · '),
+      year_list: years.map((y) => y + ' ' + d3.format(',')(o.byYear[y] || 0)).join(' · '), by_year: years.map((y) => o.byYear[y] || 0),
       peak_label: o.peak_ym.slice(0, 4) + '.' + o.peak_ym.slice(4), peak_n: o.peak_n, repeat_years: o.repeat_years, n_years: years.length
     }));
   }
@@ -378,21 +404,72 @@ dash.draw('season', (el) => {
     .text((d) => Math.round(d.share) + '%');
 });
 
+// 시군구 등급: 도넛 조각·등급 버튼을 누르면 grade 파라미터로 목록을 거름
+const GRADES = ['위험', '주의', '관심'];
+const GRADE_COL = { '위험': 'var(--color-bad)', '주의': 'var(--color-warn)', '관심': 'var(--cds-chart-muted)' };
+const pickGrade = (g) => dash.setParams({ grade: dash.params().grade === g ? null : g });
+const gradeCounts = (rows) => GRADES.map((g) => ({ grade: g, n: rows.filter((d) => d.grade === g).length }));
+dash.draw('grade-pie', (el) => {
+  const src = dash.data('district_risk');
+  if (!lgState(el, src)) return;
+  el.replaceChildren();
+  const data = gradeCounts(src.data), tot = src.data.length, sel = dash.params().grade || '';
+  const S = Math.min(240, el.clientWidth), R = S / 2, svg = d3.select(el).append('svg').attr('width', el.clientWidth).attr('height', S)
+    .attr('role', 'img').attr('aria-label', '등급별 시군구 수 도넛 차트: ' + data.map((d) => d.grade + ' ' + d.n + '곳').join(', '));
+  const g = svg.append('g').attr('transform', `translate(${el.clientWidth / 2},${R})`);
+  const arcs = d3.pie().sort(null).value((d) => d.n).padAngle(0.015)(data), arc = d3.arc().innerRadius(R * 0.62).outerRadius((d) => R - (d.data.grade === sel ? 0 : 8));
+  const tip = lgTip(el);
+  g.selectAll('path').data(arcs).join('path').attr('d', arc).style('fill', (d) => GRADE_COL[d.data.grade]).style('cursor', 'pointer')
+    .style('opacity', (d) => !sel || d.data.grade === sel ? 1 : 0.35)
+    .on('click', (ev, d) => pickGrade(d.data.grade))
+    .on('pointermove', (ev, d) => tip.show(ev, d.data.grade, [d.data.n + '곳 (' + Math.round(d.data.n / tot * 100) + '%)', '누르면 목록 거르기']))
+    .on('pointerleave', () => tip.hide());
+  const c = sel ? data.find((d) => d.grade === sel) : { grade: '전체', n: tot };
+  g.append('text').attr('text-anchor', 'middle').attr('dy', '-0.1em').style('font-size', '34px').style('font-weight', 700).style('fill', sel ? GRADE_COL[sel] : 'var(--color-fg)').style('font-variant-numeric', 'tabular-nums').text(c.n);
+  g.append('text').attr('text-anchor', 'middle').attr('dy', '1.4em').style('font-size', '13px').style('fill', 'var(--color-fg-muted)').text(c.grade + ' 시군구');
+});
+dash.draw('grade-keys', (el) => {
+  const src = dash.data('district_risk');
+  if (src.status !== 'ok') return;
+  const tot = src.data.length, sel = dash.params().grade || '';
+  el.replaceChildren(...gradeCounts(src.data).map((d) => {
+    const b = document.createElement('button'), i = document.createElement('i'), t = document.createElement('span'), n = document.createElement('small');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(d.grade === sel)); b.style.color = d.grade === sel ? GRADE_COL[d.grade] : '';
+    i.style.background = GRADE_COL[d.grade]; t.textContent = d.grade; t.style.color = 'var(--color-fg)';
+    n.textContent = d.n + '곳 · ' + Math.round(d.n / tot * 100) + '%';
+    b.append(i, t, n); b.onclick = () => pickGrade(d.grade); return b;
+  }));
+});
+dash.draw('grade-title', (el) => {
+  const g = dash.params().grade, where = dash.params().sido || dash.params().region || '전국';
+  el.textContent = g ? where + ' ' + g + ' 등급 시군구' : where + ' 시군구 전체';
+});
 dash.draw('table', (tb) => {
   const src = dash.data('district_risk');
   tb.replaceChildren();
   if (src.status !== 'ok') return;
-  const cls = { '위험': 'g1', '주의': 'g2', '관심': 'g3' };
-  for (const d of src.data) {
+  const cls = { '위험': 'g1', '주의': 'g2', '관심': 'g3' }, g = dash.params().grade;
+  for (const d of g ? src.data.filter((r) => r.grade === g) : src.data) {
     const tr = document.createElement('tr');
     const cell = (v, l) => { const td = document.createElement('td'); if (l) td.className = 'l'; td.textContent = v; tr.appendChild(td); return td; };
     cell(String(d.rank)); cell(d.name, true);
     const gtd = cell('', true); const p = document.createElement('span'); p.className = 'lg-pill ' + cls[d.grade]; p.textContent = d.grade; gtd.appendChild(p);
     cell(String(d.score)); cell(d3.format('.2f')(d.dens)); cell(lgFmt(d.total));
-    cell(d.year_list, true);
-    cell(d.peak_label, true); cell(lgFmt(d.peak_n)); cell(String(d.repeat_years));
+    const sp = cell('', true); sp.title = d.year_list; sp.setAttribute('aria-label', '연도별 건수 ' + d.year_list);
+    sp.appendChild(lgSpark(d.by_year, 96, 24, d.grade === '관심' ? 'var(--color-fg-muted)' : GRADE_COL[d.grade]));
+    cell(d.peak_label + ' (' + lgFmt(d.peak_n) + ')', true); cell(d.repeat_years + '/' + d.n_years);
     tb.appendChild(tr);
   }
+});
+dash.draw('k-spark', (el) => {
+  const src = dash.data('monthly_total');
+  if (!lgState(el, src)) return;
+  const by = d3.rollups(src.data, (v) => d3.sum(v, (d) => d.strikes), (d) => d.ym.slice(0, 4));
+  const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;color:var(--color-fg-muted)';
+  wrap.title = by.map(([y, n]) => y + ' ' + lgFmt(n)).join(', ');
+  const t = document.createElement('span'); t.textContent = by.length ? by[0][0] + '~' + by[by.length - 1][0] : '';
+  wrap.append(lgSpark(by.map((d) => d[1]), 110, 28, dash.colors[0]), t);
+  el.replaceChildren(wrap);
 });
 
 dash.calc('pt_month_total', {

@@ -27,7 +27,8 @@
   const render = () => {
     pending = false; cache = {};
     for (const el of document.querySelectorAll('[data-draw]')) {
-      const f = draws[el.dataset.draw];
+      const f = draws[el.dataset.draw], v = el.closest('[data-view]');
+      if (v && v.hidden) continue; // 보이지 않는 메뉴 화면은 그리지 않음(폭 0이고 계산만 늘어남)
       if (f) try { f(el); } catch (e) { console.error('draw', el.dataset.draw, e); }
     }
   };
