@@ -4,10 +4,10 @@
 window.REGIONS = { '수도권': ['서울', '인천', '경기'], '동부': ['부산', '대구', '울산', '경남', '경북'], '서부': ['광주', '전남', '전북', '제주'], '중부': ['대전', '세종', '충남', '충북', '강원'] };
 window.REGION_OF = Object.fromEntries(Object.entries(REGIONS).flatMap(([g, ss]) => ss.map((s) => [s, g])));
 window.sidoOf = (p) => p.sido || '';
-// region은 '수도권,동부'처럼 쉼표로 여러 권역을 담음
-window.lgRegions = () => String(dash.params().region || '').split(',').filter((g) => REGIONS[g]);
-window.lgWhere = () => dash.params().sido || lgRegions().join('·') || '전국';
-window.sidoOk = (sido) => { const p = dash.params(), rs = lgRegions(); return p.sido ? sido === p.sido : rs.length ? rs.includes(REGION_OF[sido]) : true; };
+// sido는 '경남,경북'처럼 쉼표로 고른 권역 안의 시도 여러 개를 담음
+window.lgSidos = () => String(dash.params().sido || '').split(',').filter(Boolean);
+window.lgWhere = () => lgSidos().join('·') || dash.params().region || '전국';
+window.sidoOk = (sido) => { const p = dash.params(), ss = lgSidos(); return ss.length ? ss.includes(sido) : p.region ? REGION_OF[sido] === p.region : true; };
 window.bySido = (rows) => { const p = dash.params(); return p.sido || p.region ? rows.filter((r) => sidoOk(r.sido)) : rows; };
 window.asFc = (raw) => Array.isArray(raw) ? (raw[0] && raw[0].type === 'FeatureCollection' ? raw[0] : { type: 'FeatureCollection', features: raw }) : raw;
 const fcBySido = (raw) => { const fc = asFc(raw), p = dash.params(); return fc && (p.sido || p.region) ? { type: 'FeatureCollection', features: fc.features.filter((f) => sidoOk(f.properties.sido)) } : fc; };
@@ -67,15 +67,12 @@ window.lgSpark = (vals, w, h, color) => {
   return svg.node();
 };
 dash.draw('region-btns', (el) => {
-  const cur = lgRegions();
+  const cur = dash.params().region || '';
   el.replaceChildren(...['', ...Object.keys(REGIONS)].map((g) => {
     const b = document.createElement('button');
     b.type = 'button';
-    const on = g ? cur.includes(g) : !cur.length;
-    b.textContent = g || '전국'; b.setAttribute('aria-pressed', String(on));
-    // 권역은 누를 때마다 켜고 끔(여러 개 가능), 전국은 모두 해제
-    const next = !g ? [] : on ? cur.filter((x) => x !== g) : Object.keys(REGIONS).filter((x) => x === g || cur.includes(x));
-    b.onclick = () => dash.setParams({ region: next.join(',') || null, sido: null, sgg: null });
+    b.textContent = g || '전국'; b.setAttribute('aria-pressed', String(g === cur));
+    b.onclick = () => dash.setParams({ region: g || null, sido: null, sgg: null });
     return b;
   }));
 });
@@ -89,13 +86,20 @@ dash.calc('outage_sel', { inputs: ['outage'], fn: (outage) => bySido(outage) });
 dash.calc('outage_ioep_sel', { inputs: ['outage_ioep'], fn: (outage_ioep) => bySido(outage_ioep) });
 dash.calc('sgg_bnd', { inputs: ['gn_boundary'], fn: (gn_boundary) => fcBySido(gn_boundary) });
 dash.calc('emd_bnd', { inputs: ['emd_boundary'], fn: (emd_boundary) => fcBySido(emd_boundary) });
-dash.draw('sido', (sel) => {
-  const g = dash.data('monthly');
-  const rs = lgRegions();
-  const names = g.status === 'ok' ? [...new Set(g.data.map((r) => r.sido))].filter((s) => s && (!rs.length || rs.includes(REGION_OF[s]))).sort((a, b) => a.localeCompare(b, 'ko')) : [];
-  sel.replaceChildren(new Option(rs.length ? rs.join('·') + ' 전체' : '전국 전체', ''), ...names.map((s) => new Option(s, s)));
-  sel.value = dash.params().sido || '';
-  sel.onchange = () => dash.setParams({ sido: sel.value || null, region: sel.value && !rs.length ? REGION_OF[sel.value] : (rs.join(',') || null), sgg: null });
+// 권역을 고르면 그 안의 시도를 칩으로 여러 개 켜고 끔. 전국일 때는 비워 둠
+dash.draw('sido', (el) => {
+  const g = dash.data('monthly'), rg = dash.params().region || '';
+  if (!rg || g.status !== 'ok') { el.replaceChildren(); return; }
+  const names = [...new Set(g.data.map((r) => r.sido))].filter((s) => REGION_OF[s] === rg).sort((a, b) => a.localeCompare(b, 'ko'));
+  const cur = lgSidos();
+  const chip = (label, on, next) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(on));
+    b.onclick = () => dash.setParams({ sido: next.join(',') || null, sgg: null }); return b;
+  };
+  el.replaceChildren(chip(rg + ' 전체', !cur.length, []), ...names.map((s) => {
+    const on = cur.includes(s);
+    return chip(s, on, on ? cur.filter((x) => x !== s) : names.filter((x) => x === s || cur.includes(x)));
+  }));
 });
 dash.draw('sido-label', (el) => { el.textContent = lgWhere(); });
 

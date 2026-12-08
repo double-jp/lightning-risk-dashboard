@@ -49,6 +49,7 @@ body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(-
 .seg{display:inline-flex;background:var(--color-panel);border:1px solid var(--cds-border);border-radius:8px;padding:2px}
 .seg button{border:0;background:none;font:inherit;font-size:13px;color:var(--color-fg-muted);padding:5px 11px;border-radius:6px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--storm);color:#fff;font-weight:600}
+.seg:empty{display:none}
 .content{padding:22px 28px 40px;max-width:1440px;width:100%}
 .view{display:flex;flex-direction:column;gap:var(--cds-gap-lg)}
 .view[hidden]{display:none}
