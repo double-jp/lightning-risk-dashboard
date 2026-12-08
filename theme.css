@@ -41,6 +41,9 @@ body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(-
 .main{min-width:0;display:flex;flex-direction:column}
 .topbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:12px 28px;background:color-mix(in srgb,var(--color-bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--color-border-line)}
 .tb-title{display:flex;align-items:baseline;gap:10px}
+.home{align-self:center;display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;color:var(--color-fg-muted);padding:5px 10px 5px 8px;border:1px solid var(--cds-border);border-radius:8px;background:var(--color-panel);cursor:pointer}
+.home:hover{color:var(--color-fg);border-color:var(--storm)}
+.home svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .tb-title h1{margin:0;font-size:21px;font-weight:700;letter-spacing:-.02em}
 .tb-where{font-size:13px;color:var(--color-fg-muted)}
 .tb-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

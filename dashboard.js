@@ -106,6 +106,11 @@ dash.draw('sido-sum', (el) => {
   const ss = lgSidos();
   el.textContent = !ss.length ? (dash.params().region || '전국') + ' 전체' : ss.length > 3 ? ss[0] + ' 외 ' + (ss.length - 1) + '곳' : ss.join('·');
 });
+// 처음으로: 메뉴·지역·기간·겹쳐 보기 등 모든 선택을 지우고 개요 맨 위로
+document.querySelectorAll('#lg-home').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.dd[open]').forEach((d) => { d.open = false; });
+  dash.resetParams(); scrollTo(0, 0);
+}));
 // 드롭다운 밖을 누르면 닫음
 document.addEventListener('click', (ev) => document.querySelectorAll('.dd[open]').forEach((d) => { if (!d.contains(ev.target)) d.open = false; }));
 dash.draw('sido-label', (el) => { el.textContent = lgWhere(); });

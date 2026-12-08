@@ -44,6 +44,7 @@
       history.replaceState(null, '', '#' + new URLSearchParams(params)); // 지금 보는 화면을 주소로 공유할 수 있게
       schedule();
     },
+    resetParams: () => { params = {}; history.replaceState(null, '', location.pathname + location.search); schedule(); },
     colors: ['#2f6fdb', '#4e79a7', '#59a14f', '#e15759', '#b07aa1', '#76b7b2']
   };
 
