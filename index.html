@@ -16,10 +16,10 @@
 <body>
 <div class="app">
   <aside class="side" aria-label="메뉴">
-    <div class="brand">
+    <button type="button" class="brand" id="lg-home" title="처음 화면으로" aria-label="처음 화면으로: 개요, 전국, 전체 기간">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
       <div><b>낙뢰 리스크</b><span>전기·통신설비 운용</span></div>
-    </div>
+    </button>
     <nav class="nav" data-draw="nav">
       <button type="button" data-go="overview"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg>개요</button>
       <button type="button" data-go="grade"><svg viewBox="0 0 24 24"><path d="M11 4a8 8 0 1 0 9 9h-9z"/><path d="M14 2.5V10h7.5A8 8 0 0 0 14 2.5z"/></svg>시군구 등급</button>
@@ -35,7 +35,6 @@
   <main class="main lg-wrap" lang="ko">
     <header class="topbar">
       <div class="tb-title">
-        <button type="button" class="home" id="lg-home" title="처음 화면으로" aria-label="처음 화면으로: 개요, 전국, 전체 기간"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5"/></svg>처음으로</button>
         <h1 data-draw="view-title">개요</h1>
         <span data-draw="sido-label" class="tb-where">전국</span>
       </div>
