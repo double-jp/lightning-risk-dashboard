@@ -1,10 +1,13 @@
 // 대시보드 본문 스크립트(Claude 대시보드 files/index.html의 <script> 부분과 같음). dash-shim.js가 dash.* 를 제공
 // 지역 선택(sido: '경남' 같은 시도 약칭, 비면 전국)은 화면 필터. 아래 *_sel·*_bnd 계산이 거른 행을 나머지 계산에 넘김
 // 권역(region)은 시도 묶음. 시도를 고르면 그 시도, 아니면 고른 권역의 시도들, 둘 다 없으면 전국
-window.REGIONS = { '수도권': ['서울', '인천', '경기'], '중부': ['대전', '세종', '충남', '충북', '강원'], '서부': ['광주', '전남', '전북', '제주'], '동부': ['부산', '대구', '울산', '경남', '경북'] };
+window.REGIONS = { '수도권': ['서울', '인천', '경기'], '동부': ['부산', '대구', '울산', '경남', '경북'], '서부': ['광주', '전남', '전북', '제주'], '중부': ['대전', '세종', '충남', '충북', '강원'] };
 window.REGION_OF = Object.fromEntries(Object.entries(REGIONS).flatMap(([g, ss]) => ss.map((s) => [s, g])));
 window.sidoOf = (p) => p.sido || '';
-window.sidoOk = (sido) => { const p = dash.params(); return p.sido ? sido === p.sido : p.region ? REGION_OF[sido] === p.region : true; };
+// region은 '수도권,동부'처럼 쉼표로 여러 권역을 담음
+window.lgRegions = () => String(dash.params().region || '').split(',').filter((g) => REGIONS[g]);
+window.lgWhere = () => dash.params().sido || lgRegions().join('·') || '전국';
+window.sidoOk = (sido) => { const p = dash.params(), rs = lgRegions(); return p.sido ? sido === p.sido : rs.length ? rs.includes(REGION_OF[sido]) : true; };
 window.bySido = (rows) => { const p = dash.params(); return p.sido || p.region ? rows.filter((r) => sidoOk(r.sido)) : rows; };
 window.asFc = (raw) => Array.isArray(raw) ? (raw[0] && raw[0].type === 'FeatureCollection' ? raw[0] : { type: 'FeatureCollection', features: raw }) : raw;
 const fcBySido = (raw) => { const fc = asFc(raw), p = dash.params(); return fc && (p.sido || p.region) ? { type: 'FeatureCollection', features: fc.features.filter((f) => sidoOk(f.properties.sido)) } : fc; };
@@ -64,12 +67,15 @@ window.lgSpark = (vals, w, h, color) => {
   return svg.node();
 };
 dash.draw('region-btns', (el) => {
-  const cur = dash.params().region || '';
+  const cur = lgRegions();
   el.replaceChildren(...['', ...Object.keys(REGIONS)].map((g) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = g || '전국'; b.setAttribute('aria-pressed', String(g === cur));
-    b.onclick = () => dash.setParams({ region: g || null, sido: null, sgg: null });
+    const on = g ? cur.includes(g) : !cur.length;
+    b.textContent = g || '전국'; b.setAttribute('aria-pressed', String(on));
+    // 권역은 누를 때마다 켜고 끔(여러 개 가능), 전국은 모두 해제
+    const next = !g ? [] : on ? cur.filter((x) => x !== g) : Object.keys(REGIONS).filter((x) => x === g || cur.includes(x));
+    b.onclick = () => dash.setParams({ region: next.join(',') || null, sido: null, sgg: null });
     return b;
   }));
 });
@@ -85,13 +91,13 @@ dash.calc('sgg_bnd', { inputs: ['gn_boundary'], fn: (gn_boundary) => fcBySido(gn
 dash.calc('emd_bnd', { inputs: ['emd_boundary'], fn: (emd_boundary) => fcBySido(emd_boundary) });
 dash.draw('sido', (sel) => {
   const g = dash.data('monthly');
-  const rg = dash.params().region || '';
-  const names = g.status === 'ok' ? [...new Set(g.data.map((r) => r.sido))].filter((s) => s && (!rg || REGION_OF[s] === rg)).sort((a, b) => a.localeCompare(b, 'ko')) : [];
-  sel.replaceChildren(new Option(rg ? rg + ' 전체' : '전국 전체', ''), ...names.map((s) => new Option(s, s)));
+  const rs = lgRegions();
+  const names = g.status === 'ok' ? [...new Set(g.data.map((r) => r.sido))].filter((s) => s && (!rs.length || rs.includes(REGION_OF[s]))).sort((a, b) => a.localeCompare(b, 'ko')) : [];
+  sel.replaceChildren(new Option(rs.length ? rs.join('·') + ' 전체' : '전국 전체', ''), ...names.map((s) => new Option(s, s)));
   sel.value = dash.params().sido || '';
-  sel.onchange = () => dash.setParams({ sido: sel.value || null, region: sel.value ? REGION_OF[sel.value] : (rg || null), sgg: null });
+  sel.onchange = () => dash.setParams({ sido: sel.value || null, region: sel.value && !rs.length ? REGION_OF[sel.value] : (rs.join(',') || null), sgg: null });
 });
-dash.draw('sido-label', (el) => { el.textContent = dash.params().sido || dash.params().region || '전국'; });
+dash.draw('sido-label', (el) => { el.textContent = lgWhere(); });
 
 // 기간 선택(pstart·pend, YYYYMM)은 화면 필터. 비어 있으면 전체 기간
 window.perRange = (p) => {
@@ -441,7 +447,7 @@ dash.draw('grade-keys', (el) => {
   }));
 });
 dash.draw('grade-title', (el) => {
-  const g = dash.params().grade, where = dash.params().sido || dash.params().region || '전국';
+  const g = dash.params().grade, where = lgWhere();
   el.textContent = g ? where + ' ' + g + ' 등급 시군구' : where + ' 시군구 전체';
 });
 dash.draw('table', (tb) => {
@@ -594,7 +600,7 @@ dash.draw('per-map', (el) => {
     .on('pointerleave', () => tip.hide());
   svg.append('g').selectAll('path').data(fc.features).join('path').attr('d', path)
     .style('fill', 'none').style('stroke', 'var(--color-fg-muted)').style('stroke-width', 0.5).style('pointer-events', 'none');
-  if (!src.data.length) svg.append('text').attr('x', W / 2).attr('y', 24).attr('text-anchor', 'middle').style('fill', 'var(--color-fg-muted)').style('font-size', 'var(--cds-font-size-caption)').text('이 기간에는 ' + (dash.params().sido || dash.params().region || '전국') + ' 낙뢰가 없습니다.');
+  if (!src.data.length) svg.append('text').attr('x', W / 2).attr('y', 24).attr('text-anchor', 'middle').style('fill', 'var(--color-fg-muted)').style('font-size', 'var(--cds-font-size-caption)').text('이 기간에는 ' + (lgWhere()) + ' 낙뢰가 없습니다.');
 });
 
 dash.calc('out_kpi', {
@@ -744,7 +750,7 @@ dash.draw('emd-n0', emdKpi('count'));
 
 dash.draw('emd-tcap', (el) => {
   const s = dash.params().sgg || '';
-  el.textContent = s ? s + ' 읍면동 전체, 노출이 큰 순' : (dash.params().sido || dash.params().region || '전국') + ' 상위 30곳, 노출이 큰 순. 시군구를 고르면 그 지역 읍면동을 모두 보여 줍니다.';
+  el.textContent = s ? s + ' 읍면동 전체, 노출이 큰 순' : (lgWhere()) + ' 상위 30곳, 노출이 큰 순. 시군구를 고르면 그 지역 읍면동을 모두 보여 줍니다.';
 });
 
 dash.draw('emd-table', (tb) => {
