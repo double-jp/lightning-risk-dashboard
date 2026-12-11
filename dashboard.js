@@ -51,7 +51,7 @@ window.lgZoom = (el, svg, W, H, focus) => queueMicrotask(() => {
   el.appendChild(bar);
 });
 // 메뉴: view 파라미터로 화면 하나만 보임. nav가 문서 앞쪽이라 다른 그림보다 먼저 돌아 숨길 화면을 정함
-const VIEWS = { overview: '개요', grade: '시군구 등급', map: '기간·격자 지도', detail: '관측 정밀 분석', emd: '읍면동 노출', outage: '정전 연관', method: '관리 기준·방법' };
+const VIEWS = { overview: '종합 상황', grade: '위험 등급', map: '낙뢰 지도', detail: '시간·강도 분석', emd: '읍면동 위험', outage: '낙뢰·정전', method: '설비 관리 기준' };
 const PERIOD_VIEWS = new Set(['map', 'detail', 'emd']);
 const curView = () => VIEWS[dash.params().view] ? dash.params().view : 'overview';
 document.addEventListener('click', (ev) => {
