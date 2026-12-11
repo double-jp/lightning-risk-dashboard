@@ -99,5 +99,6 @@ jobs:
           if git diff --cached --quiet; then echo "바뀐 자료 없음"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -qm "월간 자료 갱신 $(date -u +%F)"
+          git pull -q --rebase origin main  # 실행 중에 다른 커밋이 올라왔을 수 있음
           git push -q origin HEAD:main
           gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || true  # 봇 푸시로 Pages가 안 돌 때 대비
