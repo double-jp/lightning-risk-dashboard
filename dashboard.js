@@ -22,7 +22,8 @@ window.lgRegionPick = (svg, proj, fc) => {
   });
 };
 // 지도 확대·축소: 드래그로 이동, 휠 또는 버튼으로 확대(지도 위 휠은 페이지 스크롤 대신 확대). draw가 끝난 뒤 내용을 한 그룹으로 묶음
-window.lgZoom = (el, svg, W, H) => queueMicrotask(() => {
+// focus([[x0,y0],[x1,y1]], 화면 좌표)를 주면 전국 지도에서 그 영역으로 확대해 들어감. '전국' 버튼은 전체로, '원래대로'는 그 영역으로
+window.lgZoom = (el, svg, W, H, focus) => queueMicrotask(() => {
   const g = svg.append('g').attr('class', 'lg-zoom');
   svg.selectChildren().filter(function () { return this !== g.node() && this.tagName === 'g' || this.tagName === 'text'; }).each(function () { g.node().appendChild(this); });
   const z = d3.zoom().scaleExtent([1, 16]).translateExtent([[0, 0], [W, H]])
@@ -34,7 +35,16 @@ window.lgZoom = (el, svg, W, H) => queueMicrotask(() => {
   svg.call(z).on('dblclick.zoom', null);
   const bar = document.createElement('div');
   bar.style.cssText = 'position:absolute;top:4px;right:4px;display:flex;gap:4px;z-index:4';
-  for (const [t, label, fn] of [['+', '확대', () => svg.transition().duration(250).call(z.scaleBy, 2)], ['−', '축소', () => svg.transition().duration(250).call(z.scaleBy, 0.5)], ['원래대로', '확대 원래대로', () => svg.transition().duration(250).call(z.transform, d3.zoomIdentity)]]) {
+  let home = d3.zoomIdentity;
+  if (focus) {
+    const [[x0, y0], [x1, y1]] = focus, k = Math.max(1, Math.min(16, 0.9 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
+    home = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+    svg.transition().duration(700).call(z.transform, home);
+  }
+  const btns = [['+', '확대', () => svg.transition().duration(250).call(z.scaleBy, 2)], ['−', '축소', () => svg.transition().duration(250).call(z.scaleBy, 0.5)],
+    ['원래대로', '확대 원래대로', () => svg.transition().duration(250).call(z.transform, home)]];
+  if (focus) btns.push(['전국', '전국 보기', () => svg.transition().duration(400).call(z.transform, d3.zoomIdentity)]);
+  for (const [t, label, fn] of btns) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'lg-pill g3'; b.textContent = t; b.setAttribute('aria-label', label);
     b.style.cssText = 'background:var(--color-panel);cursor:pointer;min-width:28px'; b.onclick = fn; bar.appendChild(b);
   }
@@ -880,27 +890,30 @@ dash.draw('now-src', (el) => {
 const liveH = (W) => Math.round(Math.max(320, Math.min(520, W * 1.05)));
 const LIVE_AGE = [[60, '#d7301f', '1시간 이내'], [120, '#fc8d59', '1~2시간 전'], [181, '#fdcc8a', '2~3시간 전']];
 dash.draw('now-map', (el) => {
-  const bnd = dash.data('sgg_bnd'), d = nowOf();
-  if (!lgState(el, bnd)) return;
+  const bnd = dash.data('sgg_bnd'), all = dash.data('gn_boundary'), d = nowOf();
+  if (!lgState(el, bnd) || all.status !== 'ok') return;
   el.replaceChildren();
-  const fc = bnd.data, W = el.clientWidth, H = liveH(W);
+  // 전국 지도를 그리고 고른 지역으로 확대(줌으로 전국↔지역 오감). 고른 곳 밖은 옅게
+  const fc = asFc(all.data), sel = new Set(bnd.data.features.map((f) => f.properties.name)), W = el.clientWidth, H = liveH(W);
   const proj = d3.geoMercator().fitSize([W, H], fc), path = d3.geoPath(proj);
   const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', '최근 3시간 기상청 관측 낙뢰 위치 지도');
-  lgZoom(el, svg, W, H);
+  lgZoom(el, svg, W, H, lgNational() ? null : path.bounds(bnd.data));
   const tip = lgTip(el);
   svg.append('g').selectAll('path').data(fc.features).join('path').attr('d', path)
-    .style('fill', 'var(--color-panel)').style('stroke', 'var(--cds-chart-axis)').style('stroke-width', 0.5)
+    .style('fill', (f) => sel.has(f.properties.name) ? 'var(--color-panel)' : 'var(--color-bg)').style('opacity', (f) => sel.has(f.properties.name) ? 1 : 0.6)
+    .style('stroke', 'var(--cds-chart-axis)').style('stroke-width', 0.5)
     .on('pointermove', (ev, f) => tip.show(ev, f.properties.name, [])).on('pointerleave', () => tip.hide());
   const pts = (d ? d.pts || [] : []).map(([lon, lat, ka, age]) => { const [x, y] = proj([lon, lat]); return { lon, lat, ka, age, x, y }; })
-    .filter((p) => p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H).sort((a, b) => b.age - a.age); // 최근 것을 위에
+    .sort((a, b) => b.age - a.age); // 최근 것을 위에
   const col = (a) => (LIVE_AGE.find(([m]) => a < m) || LIVE_AGE[2])[1];
   svg.append('g').selectAll('circle').data(pts).join('circle').attr('class', 'lg-pt')
     .attr('transform', (p) => `translate(${p.x},${p.y})`).attr('r', (p) => 2 + Math.min(Math.abs(p.ka), 100) / 25)
     .style('fill', (p) => col(p.age)).style('fill-opacity', 0.85).style('stroke', 'var(--color-fg)').style('stroke-width', 0.3)
     .on('pointermove', (ev, p) => tip.show(ev, `${p.age}분 전`, [`${p.ka} kA`, `${p.lat.toFixed(3)}°N, ${p.lon.toFixed(3)}°E`])).on('pointerleave', () => tip.hide());
   const leg = document.createElement('p'); leg.className = 'lg-cap live-leg';
+  const nSel = d && d.sgg ? d3.sum(Object.entries(d.sgg), ([n, x]) => sel.has(n) ? x.lgt_3h : 0) : pts.length; // 고른 지역 육지 안 건수
   leg.textContent = !d ? '낙뢰 자료를 아직 받지 못했습니다.' : pts.length
-    ? `${d.at} 기준 이 지도 안 낙뢰 ${pts.length.toLocaleString()}건 · 원 크기 = 강도(kA) · ` : `${d.at} 기준 최근 3시간 이 지역에 관측된 낙뢰가 없습니다.`;
+    ? `${d.at} 기준 ${lgWhere()} ${nSel.toLocaleString()}건(지도 전체 ${pts.length.toLocaleString()}건, 바다 포함) · 원 크기 = 강도(kA) · ` : `${d.at} 기준 최근 3시간 관측된 낙뢰가 없습니다.`;
   if (d && pts.length) for (const [, c, t] of LIVE_AGE) { const s = document.createElement('span'); s.className = 'live-dot'; s.style.background = c; leg.append(s, t + ' '); }
   el.appendChild(leg);
 });
