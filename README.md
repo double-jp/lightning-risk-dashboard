@@ -12,5 +12,6 @@ GitHub Pages로 배포되며, 브라우저 주소창의 "앱 설치"(크롬·엣
   - 통계청 2018 행정경계(southkorea-maps), GeoNames 우편번호 좌표(CC-BY 4.0)
 
 ## 데이터 갱신
-분석 폴더에서 `kr_analyze.py`, `kr_outages.py`를 돌린 뒤 `analysis_kr/`의 결과 파일을 `data/`에 덮어쓰고 커밋·푸시하면 몇 분 안에 반영됩니다.
-API 키는 이 저장소에 넣지 않습니다.
+매달 2일 10시(KST) GitHub Actions의 "월간 자료 갱신"이 지난달 자료를 받아 `data/`를 바꾸고 푸시합니다(`pipeline/` 스크립트, `.github/workflows/monthly-update.yml`).
+수집한 원자료는 `pipeline-state` 브랜치에 보관해 다음 달엔 새 달만 받습니다. Actions 화면에서 직접 돌릴 수도 있고, 중간에 끊기면 다시 돌리면 이어 받습니다.
+API 키는 저장소 Secrets(`KMA_AUTH_KEY`, `SAFETYDATA_KEY`)에만 둡니다.
