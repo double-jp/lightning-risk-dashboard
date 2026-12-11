@@ -83,8 +83,16 @@
       <div class="lg-card" id="sec-live">
         <h2 class="lg-h">지금 한반도 레이더·낙뢰</h2>
         <p class="lg-cap">Windy 실시간 레이더 지도(외부 서비스, 기상청 낙뢰관측망 자료 아님). 공식 낙뢰 영상은 <a href="https://www.weather.go.kr/w/weather/radar/lgt.do" target="_blank" rel="noopener">기상청 날씨누리</a>에서 확인하세요.</p>
-        <iframe class="live-map" title="Windy 실시간 레이더·낙뢰 지도" loading="lazy" referrerpolicy="no-referrer"
-          src="https://embed.windy.com/embed.html?type=map&amp;location=coordinates&amp;metricRain=mm&amp;metricTemp=%C2%B0C&amp;metricWind=m%2Fs&amp;zoom=6&amp;overlay=radar&amp;product=radar&amp;level=surface&amp;lat=36.0&amp;lon=127.8"></iframe>
+        <div class="live-grid">
+          <iframe class="live-map" title="Windy 실시간 레이더·낙뢰 지도" loading="lazy" referrerpolicy="no-referrer"
+            src="https://embed.windy.com/embed.html?type=map&amp;location=coordinates&amp;metricRain=mm&amp;metricTemp=%C2%B0C&amp;metricWind=m%2Fs&amp;zoom=6&amp;overlay=radar&amp;product=radar&amp;level=surface&amp;lat=36.0&amp;lon=127.8"></iframe>
+          <div class="live-brief" aria-live="polite">
+            <h3 class="live-h">종합 상황 · <span data-draw="sido-label">—</span></h3>
+            <p class="live-ment" data-draw="now-ment">—</p>
+            <div class="lg-tablewrap"><table class="lg-table live-table" data-draw="now-table"></table></div>
+            <p class="lg-cap live-src" data-draw="now-src">기상청 초단기예보(시도청 소재지 격자, 앞으로 6시간)와 기상청 낙뢰 관측, 매시간 갱신</p>
+          </div>
+        </div>
       </div>
       <div class="lg-card" id="sec-trend">
         <h2 class="lg-h">월별 낙뢰 발생 추이</h2>

@@ -6,7 +6,8 @@
     gn_boundary: 'data/kr_boundary.json', emd_boundary: 'data/kr_emd_boundary.json',
     pt_grid: 'data/grid_5km.csv', pt_gridm: 'data/grid_5km_monthly.csv', pt_hourm: 'data/hourly_monthly.csv',
     pt_distm: 'data/district_monthly.csv', pt_emdm: 'data/emd_monthly.csv', emd: 'data/emd_summary.csv',
-    outage: 'data/outage_lightning.csv', outage_ioep: 'data/power_outages.csv'
+    outage: 'data/outage_lightning.csv', outage_ioep: 'data/power_outages.csv',
+    now: 'https://raw.githubusercontent.com/double-jp/lightning-risk-dashboard/live/now.json' // 매시간 Actions가 바꿈
   };
   const raw = {}, calcs = {}, draws = {};
   let cache = {}, pending = false;
