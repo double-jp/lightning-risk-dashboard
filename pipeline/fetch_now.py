@@ -1,10 +1,12 @@
-"""지금 상황(now.json): 시도별 기상청 초단기예보(앞으로 6시간), 최근 1·3시간 낙뢰 관측 건수와 위치(pts).
+"""지금 상황(now.json): 시도·시군구별 기상청 초단기예보(앞으로 6시간), 최근 1·3시간 낙뢰 관측 건수와 위치(pts).
 
 사용: python -X utf8 fetch_now.py <출력 경로>      (GitHub Actions "지금 상황 갱신"이 매시간 실행)
 인증키: 환경변수 KMA_AUTH_KEY. 시도 대표 지점은 도청·시청 소재지의 기상청 격자(nx, ny).
 """
 import json
+import math
 import sys
+from concurrent.futures import ThreadPoolExecutor
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -62,21 +64,45 @@ def summarize(items):
             "lgt_hours": [t[8:10] + "시" for t, v in by.get("LGT", []) if v not in ("0", "")]}
 
 
+def to_grid(lon, lat):
+    """경위도 → 기상청 동네예보 격자(nx, ny). 기상청 공개 람베르트 정각원추 변환(5km 격자)."""
+    re_, sl1, sl2, olon, olat, xo, yo = 6371.00877 / 5.0, math.radians(30), math.radians(60), math.radians(126), math.radians(38), 43, 136
+    sn = math.log(math.cos(sl1) / math.cos(sl2)) / math.log(math.tan(math.pi / 4 + sl2 / 2) / math.tan(math.pi / 4 + sl1 / 2))
+    sf = math.tan(math.pi / 4 + sl1 / 2) ** sn * math.cos(sl1) / sn
+    ro = re_ * sf / math.tan(math.pi / 4 + olat / 2) ** sn
+    ra = re_ * sf / math.tan(math.pi / 4 + math.radians(lat) / 2) ** sn
+    th = (math.radians(lon) - olon) * sn
+    return int(ra * math.sin(th) + xo + 0.5), int(ro - ra * math.cos(th) + yo + 0.5)
+
+
+def centroid(geom):
+    """가장 큰 고리의 꼭짓점 평균(섬 많은 시군구도 본토 쪽에 찍히게)."""
+    rings = [poly[0] for poly in (geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]])]
+    ring = max(rings, key=len)
+    return sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+
+
 def main():
     out_path = sys.argv[1] if len(sys.argv) > 1 else "now.json"
     key = auth_key()
     now = datetime.now(KST)
     base = (now - timedelta(minutes=45)).strftime("%Y%m%d%H30")  # 매시 30분 발표, 45분쯤부터 받을 수 있음
-    sido = {s: summarize(forecast(nx, ny, base, key)) for s, (nx, ny) in GRID.items()}
+    with open("../data/kr_boundary.json", encoding="utf-8") as f:
+        feats = json.load(f)["features"]
+    # 시도는 시도청 소재지, 시군구는 경계 중심의 격자. 같은 격자는 한 번만 부름(시군구 250곳 → 약 200번)
+    sgg_grid = {ft["properties"]["name"]: to_grid(*centroid(ft["geometry"])) for ft in feats}
+    cells = sorted(set(GRID.values()) | set(sgg_grid.values()))
+    with ThreadPoolExecutor(6) as ex:
+        fc = dict(zip(cells, ex.map(lambda c: summarize(forecast(*c, base, key)), cells)))
+    sido = {s: dict(fc[g]) for s, g in GRID.items()}
+    sgg = {ft["properties"]["name"]: dict(fc[sgg_grid[ft["properties"]["name"]]], sido=ft["properties"]["sido"]) for ft in feats}
 
     # 최근 3시간 낙뢰: 조회는 [tm-itv, tm+itv) 이므로 중심 시각 = 지금-90분
     pts = parse(fetch((now - timedelta(minutes=90)).strftime("%Y%m%d%H%M"), 90, key))
-    with open("../data/kr_boundary.json", encoding="utf-8") as f:
-        feats = json.load(f)["features"]
-    shapes = [(ft["properties"]["sido"], ft["geometry"]) for ft in feats]
+    shapes = [(ft["properties"]["sido"], ft["properties"]["name"], ft["geometry"]) for ft in feats]
     cut1 = (now - timedelta(hours=1)).strftime("%Y%m%d%H%M%S")
     lo = (now - timedelta(hours=3)).strftime("%Y%m%d%H%M%S")
-    for s in sido.values():
+    for s in [*sido.values(), *sgg.values()]:
         s["lgt_1h"] = s["lgt_3h"] = 0
     marks = []  # 지도용 [경도, 위도, kA, 몇 분 전]
     for tm, lon, lat, ka in pts:
@@ -86,17 +112,19 @@ def main():
         if 124.5 <= x <= 131 and 33 <= y <= 38.7:
             age = (now.replace(tzinfo=None) - datetime.strptime(tm[:12], "%Y%m%d%H%M")).total_seconds() // 60
             marks.append([round(x, 3), round(y, 3), round(float(ka), 1), int(age)])
-        for name, g in shapes:
+        for sd, name, g in shapes:
             polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
             if in_polys(x, y, polys):
-                sido[name]["lgt_3h"] += 1
-                sido[name]["lgt_1h"] += tm >= cut1
+                for u in (sido[sd], sgg[name]):
+                    u["lgt_3h"] += 1
+                    u["lgt_1h"] += tm >= cut1
                 break
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump({"at": now.strftime("%Y-%m-%d %H:%M"), "base": f"{base[:8]} {base[8:]}", "sido": sido, "pts": marks[-5000:]}, f, ensure_ascii=False)  # 여름 폭주 대비 최근 5,000개
+        json.dump({"at": now.strftime("%Y-%m-%d %H:%M"), "base": f"{base[:8]} {base[8:]}", "sido": sido, "sgg": sgg, "pts": marks[-5000:]}, f, ensure_ascii=False)  # 여름 폭주 대비 최근 5,000개
     print("지금 상황", now.strftime("%H:%M"), "낙뢰 3시간", sum(s["lgt_3h"] for s in sido.values()))
 
 
 if __name__ == "__main__":
+    assert to_grid(126.978, 37.5665) == (60, 127) and to_grid(126.5312, 33.4996) == (53, 38)  # 서울시청, 제주시청
     assert rain_mm("강수없음") == 0 and rain_mm("1.0mm") == 1.0 and rain_mm("1mm 미만") == 0.5 and rain_mm("30.0~50.0mm") == 30.0
     main()

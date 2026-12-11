@@ -817,38 +817,64 @@ dash.draw('emd-map', (el) => {
     .on('pointermove', (ev, d) => tip.show(ev, d.title, d.lines)).on('pointerleave', () => tip.hide());
 });
 
-// 지금 상황(live 브랜치 now.json): 고른 지역의 시도들로 한 문단 브리핑과 시도별 표
-const nowSidos = (d) => Object.keys(d.sido).filter(sidoOk);
+// 지금 상황(live 브랜치 now.json): 전국이면 권역별, 권역이면 시도별, 시도를 고르면 시군구별로 브리핑과 표
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
 const nowOf = () => { const r = dash.data('now'); return r.status === 'ok' && r.data && r.data.sido ? r.data : null; };
+// 여러 지점을 한 줄로: 기온 범위, 가장 흔한 하늘, 강수 형태들, 강수·풍속 최대, 낙뢰 합계, 낙뢰 예보 있는 하위 지역
+const nowAgg = (name, members) => {
+  const xs = members.map(([, x]) => x), mode = (a) => d3.rollups(a.filter(Boolean), (v) => v.length, (v) => v).sort((p, q) => q[1] - p[1]).map((p) => p[0]);
+  const t = d3.extent(xs, (x) => x.temp);
+  return { name, sky: mode(xs.map((x) => x.sky))[0] || '', pty: mode(xs.map((x) => x.pty)).join('·'), temp: t[0] === t[1] ? `${t[0]}℃` : `${t[0]}~${t[1]}℃`,
+    lo: t[0], hi: t[1], rain: d3.max(xs, (x) => x.rain_mm) || 0, wind: d3.max(xs, (x) => x.wind_max) || 0,
+    l1: d3.sum(xs, (x) => x.lgt_1h), l3: d3.sum(xs, (x) => x.lgt_3h),
+    lgtAt: members.filter(([, x]) => x.lgt_hours.length).map(([n]) => n.split(' ').pop()),
+    lgtHours: [...new Set(xs.flatMap((x) => x.lgt_hours))].sort(),
+    wet: members.filter(([, x]) => x.pty).map(([n]) => n.split(' ').pop()), n: members.length };
+};
+// 하늘·강수 칸: 여러 곳을 묶은 줄은 비 오는 곳만 괄호로("맑음, 비(경남)")
+const nowSky = (u) => !u.pty ? u.sky : u.n > 1 && u.wet.length < u.n ? `${u.sky}, ${u.pty}(${list2(u.wet)})` : `${u.sky}·${u.pty}`;
+const nowUnits = (d) => {
+  const p = dash.params(), ss = lgSidos();
+  if (ss.length) {
+    const g = Object.entries(d.sgg || {}).filter(([, x]) => ss.includes(x.sido));
+    return { level: '시군구', units: g.length ? g.map(([n, x]) => nowAgg(ss.length > 1 ? n : n.split(' ').slice(1).join(' '), [[n, x]])) : ss.map((s) => nowAgg(s, [[s, d.sido[s]]])) };
+  }
+  if (p.region) return { level: '시도', units: (REGIONS[p.region] || []).filter((s) => d.sido[s]).map((s) => nowAgg(s, [[s, d.sido[s]]])) };
+  return { level: '권역', units: Object.entries(REGIONS).map(([g, list]) => nowAgg(g, list.filter((s) => d.sido[s]).map((s) => [s, d.sido[s]]))) };
+};
 dash.draw('now-ment', (el) => {
   const d = nowOf();
   if (!d) { el.textContent = dash.data('now').status === 'loading' ? '불러오는 중…' : '지금 상황 자료를 아직 받지 못했습니다(매시간 갱신).'; return; }
-  const ss = nowSidos(d), S = (s) => d.sido[s], list = (a) => a.length > 4 ? a.slice(0, 4).join('·') + ` 외 ${a.length - 4}곳` : a.join('·');
-  const n1 = d3.sum(ss, (s) => S(s).lgt_1h), n3 = d3.sum(ss, (s) => S(s).lgt_3h);
-  const top = ss.filter((s) => S(s).lgt_3h).sort((a, b) => S(b).lgt_3h - S(a).lgt_3h);
-  const wet = ss.filter((s) => S(s).pty), lgt = ss.filter((s) => S(s).lgt_hours.length), wind = ss.filter((s) => S(s).wind_max >= 14);
-  const t = d3.extent(ss, (s) => S(s).temp), sky = d3.rollups(ss, (v) => v.length, (s) => S(s).sky).sort((a, b) => b[1] - a[1])[0];
+  const { level, units } = nowUnits(d), list = (a) => a.length > 4 ? a.slice(0, 4).join('·') + ` 외 ${a.length - 4}곳` : a.join('·');
+  const all = nowAgg(lgWhere(), units.map((u) => [u.name, { temp: u.lo, sky: u.sky, pty: u.pty, rain_mm: u.rain, wind_max: u.wind, lgt_1h: u.l1, lgt_3h: u.l3, lgt_hours: u.lgtHours }]));
+  all.temp = `${d3.min(units, (u) => u.lo)}~${d3.max(units, (u) => u.hi)}℃`;
+  const lit = units.filter((u) => u.l3).sort((a, b) => b.l3 - a.l3), wet = units.filter((u) => u.pty), fl = units.filter((u) => u.lgtAt.length), wind = units.filter((u) => u.wind >= 14);
   const parts = [
-    `${d.at} 기준 ${josa(lgWhere(), '은', '는')} 대체로 ${sky ? sky[0] : '—'}, 기온 ${t[0]}~${t[1]}℃입니다.`,
-    n3 ? `지난 3시간 낙뢰 ${n3.toLocaleString()}건(1시간 ${n1.toLocaleString()}건)이 관측됐고 ${list(top)}에 몰렸습니다.` : '지난 3시간 관측된 낙뢰는 없습니다.',
-    wet.length ? `앞으로 6시간 ${list(wet)}에 ${S(wet[0]).pty} 예보가 있습니다.` : '앞으로 6시간 강수 예보는 없습니다.',
-    lgt.length ? `낙뢰 예보: ${list(lgt)}(${S(lgt[0]).lgt_hours.join(', ')}). 옥외 설비 작업과 고소 작업은 피하고 피뢰·서지 보호 장치를 점검하세요.` : '6시간 안 낙뢰 예보는 없습니다.',
-    wind.length ? `강풍(14m/s 이상) 예상: ${list(wind)}.` : ''
+    `${d.at} 기준 ${josa(lgWhere(), '은', '는')} 대체로 ${all.sky || '—'}, 기온 ${all.temp}입니다.`,
+    level === '권역' ? '권역별로는 ' + units.map((u) => `${u.name} ${nowSky(u)} ${u.temp}`).join(', ') + '.' : '',
+    all.l3 ? `지난 3시간 낙뢰 ${all.l3.toLocaleString()}건(1시간 ${all.l1.toLocaleString()}건)이 관측됐고 ${list(lit.map((u) => `${u.name} ${u.l3.toLocaleString()}건`))}입니다.` : '지난 3시간 관측된 낙뢰는 없습니다.',
+    wet.length ? `앞으로 6시간 ${list(wet.map((u) => u.name))}에 ${wet[0].pty} 예보가 있습니다.` : '앞으로 6시간 강수 예보는 없습니다.',
+    fl.length ? `낙뢰 예보: ${list(fl.map((u) => u.n > 1 ? `${u.name}(${list(u.lgtAt)})` : u.name))}, ${all.lgtHours.join(' ')}. 옥외 설비 작업과 고소 작업은 피하고 피뢰·서지 보호 장치를 점검하세요.` : '6시간 안 낙뢰 예보는 없습니다.',
+    wind.length ? `강풍(14m/s 이상) 예상: ${list(wind.map((u) => u.name))}.` : ''
   ];
   el.textContent = parts.filter(Boolean).join(' ');
 });
 dash.draw('now-table', (el) => {
   const d = nowOf(), t = d3.select(el).html('');
   if (!d) return;
-  t.append('thead').append('tr').selectAll('th').data(['시도', '하늘·강수', '기온', '6시간 강수', '최대 풍속', '낙뢰 3시간', '낙뢰 예보'])
+  const { level, units } = nowUnits(d);
+  t.append('thead').append('tr').selectAll('th').data([level, '하늘·강수', '기온', '6시간 강수', '최대 풍속', '낙뢰 3시간', '낙뢰 예보'])
     .join('th').attr('class', (_, i) => i < 2 ? 'l' : null).text((x) => x);
-  t.append('tbody').selectAll('tr').data(nowSidos(d)).join('tr').selectAll('td').data((s) => {
-    const x = d.sido[s];
-    return [s, x.pty ? `${x.sky}·${x.pty}` : x.sky, `${x.temp}℃`, x.rain_mm ? `${x.rain_mm}mm` : '—', `${x.wind_max}m/s`, x.lgt_3h || '—', x.lgt_hours.length ? x.lgt_hours.join(' ') : '—'];
-  }).join('td').attr('class', (_, i) => i < 2 ? 'l' : null).text((x) => x);
+  t.append('tbody').selectAll('tr').data(units).join('tr').selectAll('td').data((u) => [u.name, nowSky(u), u.temp,
+    u.rain ? `${u.rain}mm` : '—', `${u.wind}m/s`, u.l3 ? u.l3.toLocaleString() : '—',
+    u.lgtAt.length ? (u.n > 1 ? list2(u.lgtAt) : u.lgtHours.join(' ')) : '—'])
+    .join('td').attr('class', (_, i) => i < 2 ? 'l' : null).text((x) => x);
 });
-dash.draw('now-src', (el) => { const d = nowOf(); el.textContent = `기상청 초단기예보(시도청 소재지 격자, 앞으로 6시간, ${d ? d.base.slice(9, 11) + ':' + d.base.slice(11) + ' 발표' : '매시간'})와 기상청 낙뢰 관측. ${d ? d.at + ' 갱신' : ''}`; });
+const list2 = (a) => a.length > 3 ? a.slice(0, 3).join('·') + ` 외 ${a.length - 3}` : a.join('·');
+dash.draw('now-src', (el) => {
+  const d = nowOf();
+  el.textContent = `기상청 초단기예보(시도는 시도청 소재지, 시군구는 경계 중심 격자, 앞으로 6시간${d ? ', ' + d.base.slice(9, 11) + ':' + d.base.slice(11) + ' 발표' : ''})와 기상청 낙뢰 관측. 권역은 소속 시도를 묶어 기온 범위·가장 흔한 하늘·최대값으로 보여 줌.${d ? ' ' + d.at + ' 갱신' : ''}`;
+});
 
 // 지도 카드: 기상청 관측 낙뢰(최근 3시간, now.json pts)와 Windy 레이더를 나란히, 둘 다 고른 지역에 맞춤
 const liveH = (W) => Math.round(Math.max(320, Math.min(520, W * 1.05)));
