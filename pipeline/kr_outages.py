@@ -53,6 +53,25 @@ def link(evs):
                     e["near"] = d if e["near"] is None else min(e["near"], d)
 
 
+SHIFTS = (-21, -14, -7, 7, 14, 21)  # 평상시 기대치: 같은 장소·같은 시각을 1~3주 앞뒤로 옮겨 본 날(계절은 유지)
+
+
+def ghosts(evs, ok):
+    """사건마다 날짜만 옮긴 가짜 사건(관측 구간 안인 것만)을 만들어 e["ghosts"]에 달고, link에 함께 넘길 목록을 돌려줌."""
+    out = []
+    for e in evs:
+        e["ghosts"] = [{"t": e["t"] + timedelta(days=d), "pts": e["pts"]} for d in SHIFTS
+                       if is_covered(e["t"] + timedelta(days=d) - WIDE, e["t"] + timedelta(days=d) + WIDE, ok)]
+        out += e["ghosts"]
+    return out
+
+
+def base_rates(e):
+    """옮겨 본 날 중 근접 동시(10km·3h전~1h후)·시기 유사 이상(30km·±12h)이 성립한 비율. 옮겨 본 날이 없으면 빈칸."""
+    g = e["ghosts"]
+    return (round(sum(x["n"] > 0 for x in g) / len(g), 3), round(sum(x["n2"] > 0 for x in g) / len(g), 3)) if g else ("", "")
+
+
 def ioep(ok):
     zp = {}
     with open(os.path.join("boundary", "geonames_KR.txt"), encoding="utf-8") as f:
@@ -159,7 +178,7 @@ def main():
     with open(LOG, encoding="utf-8-sig") as f:
         ok = {r["tm"] for r in csv.DictReader(f) if r["status"] == "ok"}
     io, al = ioep(ok), alerts()
-    link(io + al)
+    link(io + al + ghosts(io + al, ok))
     # 지도 표시용: 사건 위치(여러 곳이면 첫 곳)와 그 점이 든 2018 읍면동(대시보드 읍면동 등급 키와 같은 '시군구 읍면동')
     sgl = {c: sgg_label(c, n) for c, n, *_ in load(SGG, 5, "")}
     emd_idx = [(sgl[c[:5]] + " " + n, polys, bb) for c, n, polys, bb, _ in load(EMD, 7, "")]
@@ -170,20 +189,24 @@ def main():
     with open(os.path.join(OUT_DIR, "power_outages.csv"), "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["start", "zip", "sido", "sgg", "emd", "households", "minutes", "lightning_observed",
-                    "strikes_10km", "hi_10km", "max_ka", "nearest_km", "strikes_30km_12h", "linkage", "lon", "lat", "emd_key"])
+                    "strikes_10km", "hi_10km", "max_ka", "nearest_km", "strikes_30km_12h", "linkage", "lon", "lat", "emd_key",
+                    "base_near", "base_wide"])
         for e in io:
             w.writerow([e["t"].strftime("%Y-%m-%d %H:%M"), e["zip"], e["sido"], e["sgg"], e["emd"], e["hh"], e["min"],
                         "예" if e["cov"] else "아니오", e["n"], e["hi"], round(e["max"], 1),
                         "" if e["near"] is None else round(e["near"], 1), e["n2"], link_label(e["n"], e["n2"], e["cov"]),
-                        round(e["lon"], 4), round(e["lat"], 4), e["emd_key"]])
+                        round(e["lon"], 4), round(e["lat"], 4), e["emd_key"], *base_rates(e)])
     with open(os.path.join(OUT_DIR, "outage_lightning.csv"), "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["occurred", "sido", "sgg", "emd", "cause_text", "strikes_10km", "hi_10km", "max_ka", "nearest_km",
-                    "strikes_30km_12h", "linkage", "message", "lon", "lat", "emd_key"])
+                    "strikes_30km_12h", "linkage", "message", "lon", "lat", "emd_key", "base_near", "base_wide"])
         for e in al:
             w.writerow([e["t"].strftime("%Y-%m-%d %H:%M"), e["sido"], e["sgg"], e["emd"], e["cause"], e["n"], e["hi"],
                         round(e["max"], 1), "" if e["near"] is None else round(e["near"], 1), e["n2"],
-                        link_label(e["n"], e["n2"]), e["message"], round(e["lon"], 4), round(e["lat"], 4), e["emd_key"]])
+                        link_label(e["n"], e["n2"]), e["message"], round(e["lon"], 4), round(e["lat"], 4), e["emd_key"], *base_rates(e)])
+    for name, evs in (("행안부", io), ("재난문자", al)):
+        b = [base_rates(e)[0] for e in evs if e["ghosts"]]
+        print(f"{name} 근접 동시 {sum(e['n'] > 0 for e in evs)}/{len(evs)}, 평상시 기대 {sum(b) / max(len(b), 1):.3f}")
     for name, evs, cov in (("행안부", io, True), ("재난문자", al, False)):
         c = Counter(link_label(e["n"], e["n2"], e["cov"] if cov else True) for e in evs)
         print(name, dict(c), "경남:", dict(Counter(link_label(e["n"], e["n2"]) for e in evs if e["sido"] == "경남")))

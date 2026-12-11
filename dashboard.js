@@ -943,3 +943,45 @@ dash.draw('lede-advice', (el) => {
   el.textContent = `가장 많이 친 달은 ${x.peak_label}(${lgFmt(x.peak_n)}건)입니다. `
     + (x.danger_count ? `위험 등급 ${x.danger_count}개 시군구(${x.top3} 등)는 낙뢰가 늘기 전인 5~6월에 피뢰·접지·서지 보호 장치 점검을 끝내 두세요.` : '위험 등급 시군구는 없지만 7~9월 전에 피뢰·서지 보호 장치를 점검해 두세요.');
 });
+
+// 낙뢰와 정전(개요): 고른 단계 아래로 나눠(전국→권역, 권역→시도, 시도→시군구) 근접 동시 비율을 평상시 기대치와 비교
+const linkRows = () => {
+  const a = dash.data('outage'), b = dash.data('outage_ioep');
+  if (a.status !== 'ok' || b.status !== 'ok') return null;
+  return [...a.data, ...b.data].filter((r) => r.linkage !== '관측 없음'); // 낙뢰 관측이 빈 구간은 판단 불가라 뺌
+};
+const linkStat = (name, rows) => {
+  const based = rows.filter((r) => r.base_near != null && r.base_near !== '');
+  const obs = rows.filter((r) => r.linkage === '근접 동시').length, exp = based.length ? d3.mean(based, (r) => +r.base_near) : null;
+  return { name, n: rows.length, obs, rate: rows.length ? obs / rows.length : 0, exp, lift: exp ? obs / rows.length / exp : null };
+};
+const linkUnits = (rows) => {
+  const p = dash.params(), ss = lgSidos(), grp = (key, names) => names.map((g) => linkStat(g, rows.filter((r) => key(r) === g)));
+  if (ss.length) return { level: '시군구', units: d3.groups(rows.filter((r) => ss.includes(r.sido)), (r) => r.sgg).map(([g, rs]) => linkStat(ss.length > 1 ? g : g.split(' ').slice(1).join(' '), rs)).sort((x, y) => y.n - x.n) };
+  if (p.region) return { level: '시도', units: grp((r) => r.sido, REGIONS[p.region] || []) };
+  return { level: '권역', units: grp((r) => REGION_OF[r.sido], Object.keys(REGIONS)) };
+};
+const pctS = (v) => v == null ? '—' : d3.format('.1f')(v * 100) + '%';
+const liftS = (u) => u.lift == null ? '—' : u.obs < 3 ? '표본 적음' : d3.format('.1f')(u.lift) + '배';
+dash.draw('link-ment', (el) => {
+  const rows = linkRows();
+  if (!rows) { el.textContent = '정전 자료 불러오는 중…'; return; }
+  const sel = rows.filter((r) => sidoOk(r.sido)), t = linkStat(lgWhere(), sel), { units } = linkUnits(rows);
+  if (!t.n) { el.textContent = `${lgWhere()}에는 낙뢰 관측 구간 안의 정전 기록이 없습니다.`; return; }
+  const top = units.filter((u) => u.obs >= 3 && u.lift).sort((x, y) => y.lift - x.lift).slice(0, 3);
+  el.textContent = `${lgWhere()} 정전 ${lgFmt(t.n)}건 중 ${lgFmt(t.obs)}건(${pctS(t.rate)})이 낙뢰와 근접 동시였습니다. `
+    + (t.exp == null ? '평상시 기대치는 다음 자료 갱신 때부터 표시됩니다.'
+      : `같은 장소의 평상시라면 ${pctS(t.exp)}만 겹쳤을 것이라 약 ${d3.format('.1f')(t.lift)}배입니다. `
+        + (t.lift >= 1.5 ? '낙뢰가 있을 때 정전이 눈에 띄게 잦았다는 뜻입니다.' : t.lift > 1 ? '낙뢰와의 연관은 약한 편입니다.' : '낙뢰와 뚜렷한 연관은 보이지 않습니다.')
+        + (top.length ? ` 연관이 큰 곳은 ${top.map((u) => `${u.name}(${liftS(u)})`).join(', ')}입니다.` : ''));
+});
+dash.draw('link-table', (el) => {
+  const rows = linkRows(), t = d3.select(el).html('');
+  if (!rows) return;
+  const { level, units } = linkUnits(rows);
+  t.append('thead').append('tr').selectAll('th').data([level, '정전', '근접 동시', '비율', '평상시', '배수'])
+    .join('th').attr('class', (_, i) => i ? null : 'l').text((x) => x);
+  t.append('tbody').selectAll('tr').data(units.filter((u) => u.n)).join('tr').selectAll('td')
+    .data((u) => [u.name, lgFmt(u.n), lgFmt(u.obs), pctS(u.rate), pctS(u.exp), liftS(u)])
+    .join('td').attr('class', (_, i) => i ? null : 'l').text((x) => x);
+});
