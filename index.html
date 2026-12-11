@@ -57,7 +57,34 @@
 
     <!-- 개요 -->
     <section class="view" data-view="overview">
-      <p class="lg-lede" id="lg-lede"><b data-draw="sido-label">—</b>에서 분석 기간 낙뢰 <b data-draw="lede-total" class="dash-skeleton">—</b>건 중 <b data-draw="lede-share" class="dash-skeleton">—</b>%가 7~9월에 몰렸고, 위험 등급은 <b data-draw="lede-top" class="dash-skeleton">—</b> 등 <b data-draw="lede-n" class="dash-skeleton">—</b>개 시군구입니다.</p>
+      <div class="lg-card" id="sec-live">
+        <h2 class="lg-h">지금 한반도 낙뢰·레이더</h2>
+        <p class="lg-cap">기상청 관측 낙뢰는 매시간 받은 최근 3시간 위치이고, Windy 레이더는 외부 서비스의 실시간 비구름입니다. 분 단위 실시간 낙뢰는 기상청 화면에서 보세요(다른 사이트 안에 띄울 수 없어 새 창으로 열림).
+          <a class="lg-btn live-kma" href="https://radar.kma.go.kr/lightning/area_lightning.do" target="_blank" rel="noopener">기상청 우리동네 낙뢰정보 열기 ↗</a></p>
+        <div class="live-maps">
+          <figure class="live-fig">
+            <figcaption class="live-h">기상청 관측 낙뢰 · 최근 3시간 · <span data-draw="sido-label">—</span></figcaption>
+            <div class="lg-chart live-lgt" data-draw="now-map"></div>
+          </figure>
+          <figure class="live-fig">
+            <figcaption class="live-h">Windy 레이더 · 실시간 · <span data-draw="sido-label">—</span></figcaption>
+            <iframe class="live-map" data-draw="windy" title="Windy 실시간 레이더 지도" referrerpolicy="no-referrer"></iframe>
+          </figure>
+        </div>
+          <div class="live-brief" aria-live="polite">
+            <h3 class="live-h">종합 상황 · <span data-draw="sido-label">—</span></h3>
+            <p class="live-ment" data-draw="now-ment">—</p>
+            <div class="lg-tablewrap"><table class="lg-table live-table" data-draw="now-table"></table></div>
+            <p class="lg-cap live-src" data-draw="now-src">기상청 초단기예보(시도청 소재지 격자, 앞으로 6시간)와 기상청 낙뢰 관측, 매시간 갱신</p>
+          </div>
+      </div>
+      <div class="lg-card brief-card" id="sec-brief">
+        <h2 class="lg-h">분석 브리핑 · <span data-draw="sido-label">—</span></h2>
+        <p class="lg-lede" id="lg-lede"><b data-draw="sido-label">—</b>에서 분석 기간 낙뢰 <b data-draw="lede-total" class="dash-skeleton">—</b>건 중 <b data-draw="lede-share" class="dash-skeleton">—</b>%가 7~9월에 몰렸고, 위험 등급은 <b data-draw="lede-top" class="dash-skeleton">—</b> 등 <b data-draw="lede-n" class="dash-skeleton">—</b>개 시군구입니다.</p>
+        <p class="lg-lede" data-draw="lede-outage">—</p>
+        <p class="lg-lede" data-draw="lede-advice">—</p>
+        <p class="lg-cap">수집 자료(기상청 낙뢰 2022.01~, 재난문자·행안부 정전정보) 전체 기간 기준. 정전과 낙뢰는 시간·거리가 겹쳤다는 뜻이며 원인 확인은 아닙니다.</p>
+      </div>
       <div class="lg-kpis" id="lg-kpis">
         <div class="lg-card kpi">
           <div class="lg-k-label">분석 기간 낙뢰 총계</div>
@@ -79,27 +106,6 @@
           <div class="lg-k-val lg-bad"><span data-draw="k-danger" class="dash-skeleton">—</span><small>곳</small></div>
           <div class="lg-k-note"><span data-draw="k-nsgg">—</span>개 시군구 중, 눌러서 목록 보기</div>
         </button>
-      </div>
-      <div class="lg-card" id="sec-live">
-        <h2 class="lg-h">지금 한반도 낙뢰·레이더</h2>
-        <p class="lg-cap">기상청 관측 낙뢰는 매시간 받은 최근 3시간 위치이고, Windy 레이더는 외부 서비스의 실시간 비구름입니다. 분 단위 실시간 낙뢰는 기상청 화면에서 보세요(다른 사이트 안에 띄울 수 없어 새 창으로 열림).
-          <a class="lg-btn live-kma" href="https://radar.kma.go.kr/lightning/area_lightning.do" target="_blank" rel="noopener">기상청 우리동네 낙뢰정보 열기 ↗</a></p>
-        <div class="live-maps">
-          <figure class="live-fig">
-            <figcaption class="live-h">기상청 관측 낙뢰 · 최근 3시간 · <span data-draw="sido-label">—</span></figcaption>
-            <div class="lg-chart live-lgt" data-draw="now-map"></div>
-          </figure>
-          <figure class="live-fig">
-            <figcaption class="live-h">Windy 레이더 · 실시간 · <span data-draw="sido-label">—</span></figcaption>
-            <iframe class="live-map" data-draw="windy" title="Windy 실시간 레이더 지도" referrerpolicy="no-referrer"></iframe>
-          </figure>
-        </div>
-          <div class="live-brief" aria-live="polite">
-            <h3 class="live-h">종합 상황 · <span data-draw="sido-label">—</span></h3>
-            <p class="live-ment" data-draw="now-ment">—</p>
-            <div class="lg-tablewrap"><table class="lg-table live-table" data-draw="now-table"></table></div>
-            <p class="lg-cap live-src" data-draw="now-src">기상청 초단기예보(시도청 소재지 격자, 앞으로 6시간)와 기상청 낙뢰 관측, 매시간 갱신</p>
-          </div>
       </div>
       <div class="lg-card" id="sec-trend">
         <h2 class="lg-h">월별 낙뢰 발생 추이</h2>

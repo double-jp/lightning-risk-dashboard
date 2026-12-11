@@ -927,3 +927,19 @@ dash.draw('windy', (el) => {
     + `&zoom=${zoom}&overlay=radar&product=radar&level=surface&lat=${((so + n) / 2).toFixed(2)}&lon=${((w + e) / 2).toFixed(2)}`;
   if (el.getAttribute('src') !== src) el.setAttribute('src', src); // 같으면 다시 불러오지 않음
 });
+
+// 분석 브리핑(개요 맨 위 실시간 카드 다음): 고른 지역의 정전·낙뢰 겹침과 대비 시점
+dash.draw('lede-outage', (el) => {
+  const a = dash.data('out_kpi'), b = dash.data('io_kpi');
+  if (a.status !== 'ok' || b.status !== 'ok') { el.textContent = a.status === 'error' || b.status === 'error' ? '정전 자료를 불러오지 못했습니다.' : '정전 자료 불러오는 중…'; return; }
+  const o = a.data[0], i = b.data[0];
+  el.textContent = `정전은 재난문자 안내 ${lgFmt(o.events)}건 중 낙뢰와 근접 동시 ${lgFmt(o.linked)}건·시기 유사 ${lgFmt(o.wide)}건, `
+    + `행안부 정전정보 ${lgFmt(i.events)}건(낙뢰 관측 구간 ${lgFmt(i.covered)}건) 중 근접 동시 ${lgFmt(i.linked)}건·시기 유사 ${lgFmt(i.wide)}건이었습니다.`;
+});
+dash.draw('lede-advice', (el) => {
+  const k = dash.data('kpi');
+  if (k.status !== 'ok' || !k.data[0]) { el.textContent = '—'; return; }
+  const x = k.data[0];
+  el.textContent = `가장 많이 친 달은 ${x.peak_label}(${lgFmt(x.peak_n)}건)입니다. `
+    + (x.danger_count ? `위험 등급 ${x.danger_count}개 시군구(${x.top3} 등)는 낙뢰가 늘기 전인 5~6월에 피뢰·접지·서지 보호 장치 점검을 끝내 두세요.` : '위험 등급 시군구는 없지만 7~9월 전에 피뢰·서지 보호 장치를 점검해 두세요.');
+});
