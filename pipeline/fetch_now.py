@@ -1,4 +1,4 @@
-"""지금 상황(now.json): 시도별 기상청 초단기예보(앞으로 6시간)와 최근 1·3시간 낙뢰 관측 건수.
+"""지금 상황(now.json): 시도별 기상청 초단기예보(앞으로 6시간), 최근 1·3시간 낙뢰 관측 건수와 위치(pts).
 
 사용: python -X utf8 fetch_now.py <출력 경로>      (GitHub Actions "지금 상황 갱신"이 매시간 실행)
 인증키: 환경변수 KMA_AUTH_KEY. 시도 대표 지점은 도청·시청 소재지의 기상청 격자(nx, ny).
@@ -78,10 +78,14 @@ def main():
     lo = (now - timedelta(hours=3)).strftime("%Y%m%d%H%M%S")
     for s in sido.values():
         s["lgt_1h"] = s["lgt_3h"] = 0
-    for tm, lon, lat, _ in pts:
+    marks = []  # 지도용 [경도, 위도, kA, 몇 분 전]
+    for tm, lon, lat, ka in pts:
         if tm < lo:
             continue
         x, y = float(lon), float(lat)
+        if 124.5 <= x <= 131 and 33 <= y <= 38.7:
+            age = (now.replace(tzinfo=None) - datetime.strptime(tm[:12], "%Y%m%d%H%M")).total_seconds() // 60
+            marks.append([round(x, 3), round(y, 3), round(float(ka), 1), int(age)])
         for name, g in shapes:
             polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
             if in_polys(x, y, polys):
@@ -89,7 +93,7 @@ def main():
                 sido[name]["lgt_1h"] += tm >= cut1
                 break
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump({"at": now.strftime("%Y-%m-%d %H:%M"), "base": f"{base[:8]} {base[8:]}", "sido": sido}, f, ensure_ascii=False)
+        json.dump({"at": now.strftime("%Y-%m-%d %H:%M"), "base": f"{base[:8]} {base[8:]}", "sido": sido, "pts": marks[-5000:]}, f, ensure_ascii=False)  # 여름 폭주 대비 최근 5,000개
     print("지금 상황", now.strftime("%H:%M"), "낙뢰 3시간", sum(s["lgt_3h"] for s in sido.values()))
 
 

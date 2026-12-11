@@ -150,3 +150,8 @@ body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(-
 .live-src { margin-top: 8px; }
 @media (max-width: 900px) { .live-grid { grid-template-columns: 1fr; } }
 .live-kma { display: inline-block; margin-left: 6px; text-decoration: none; white-space: nowrap; }
+.live-tabs { margin-bottom: 8px; }
+.live-lgt { position: relative; }
+.live-leg { margin: 6px 0 0; }
+.live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 6px; vertical-align: middle; }
+.live-map[hidden], .live-lgt-wrap[hidden] { display: none; }
