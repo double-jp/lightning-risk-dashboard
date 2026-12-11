@@ -21,11 +21,11 @@ GN = ("경상남도", "경남", "창원", "진주", "통영", "사천", "김해"
 
 def page(a, b, n):
     q = urllib.parse.urlencode({"keyword": "정전", "searchStartDttm": a, "searchEndDttm": b, "currentPage": n})
-    for i in range(3):
+    for i in range(6):  # 해외(GitHub Actions)에선 연결이 자주 끊겨 넉넉히 다시 시도
         try:
             return urllib.request.urlopen(f"{URL}?{q}", timeout=60).read().decode("utf-8", "replace")
         except OSError:
-            time.sleep(5 * (i + 1))
+            time.sleep(10 * (i + 1))
     raise SystemExit("재난문자 목록을 받지 못함")
 
 

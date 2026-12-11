@@ -12,6 +12,7 @@ import csv
 import json
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
@@ -30,7 +31,14 @@ def fetch():
     rows, page = [], 1
     while True:
         q = urllib.parse.urlencode({"serviceKey": key, "returnType": "json", "pageNo": page, "numOfRows": 1000})
-        d = json.loads(urllib.request.urlopen(f"{URL}?{q}", timeout=60).read())
+        for i in range(6):  # 해외(GitHub Actions)에선 연결이 자주 끊겨 넉넉히 다시 시도
+            try:
+                d = json.loads(urllib.request.urlopen(f"{URL}?{q}", timeout=60).read())
+                break
+            except OSError as e:
+                if i == 5:
+                    raise SystemExit(f"행안부 정전정보를 받지 못함: {type(e).__name__}")  # 오류 문구엔 키가 든 주소가 있을 수 있음
+                time.sleep(10 * (i + 1))
         if d["header"]["resultCode"] != "00":
             raise SystemExit(f"API 오류: {d['header']}")
         body = d["body"] or []

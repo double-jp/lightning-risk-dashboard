@@ -78,7 +78,7 @@ def main():
         sys.exit(f"개별 관측 6시간 창 {len(miss)}개를 못 받음(첫 창 {miss[0]}). 다시 실행하면 이어 받음.")
     run("fetch_official.py", ym if os.path.exists("official_monthly_kr.csv") else "202201", ym, "--kr")
     run("kr_analyze.py")
-    ok = all([try_run("fetch_alerts_kr.py", ym if os.path.exists("alerts_raw_kr.csv") else "202301", ym),
+    ok = all([try_run("fetch_alerts_kr.py", "202301", ym),  # 받은 달은 건너뜀
               try_run("-c", "import power_outages; power_outages.fetch()"),  # 행안부 정전정보 전체 → ioep_raw.csv
               try_run("kr_outages.py")])
     print("완료:", ym, "" if ok else "(정전 단계 실패 있음)")
