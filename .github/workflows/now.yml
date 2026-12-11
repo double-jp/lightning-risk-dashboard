@@ -4,7 +4,7 @@ name: 지금 상황 갱신
 
 on:
   schedule:
-    - cron: "50 * * * *"  # 매시 50분(초단기예보는 30분 발표, 45분쯤부터 받을 수 있음)
+    - cron: "48 * * * *"  # 매시 48분(초단기예보는 30분 발표, 45분쯤부터 받을 수 있음)
   workflow_dispatch:
 
 permissions:
