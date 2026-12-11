@@ -62,7 +62,7 @@ dash.draw('nav', (el) => {
   const v = curView();
   for (const b of el.querySelectorAll('[data-go]')) { if (b.dataset.go === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   for (const s of document.querySelectorAll('[data-view]')) s.hidden = s.dataset.view !== v;
-  document.querySelector('.tb-period').hidden = !PERIOD_VIEWS.has(v);
+  document.querySelector('.tb-period').hidden = !(PERIOD_VIEWS.has(v) || (v === 'grade' && gradeEmd()));
   document.title = VIEWS[v] + ' · StrikeGrid';
 });
 dash.draw('view-title', (el) => { el.textContent = VIEWS[curView()]; });
@@ -439,15 +439,17 @@ dash.draw('season', (el) => {
 // 시군구 등급: 도넛 조각·등급 버튼을 누르면 grade 파라미터로 목록을 거름
 const GRADES = ['위험', '주의', '관심'];
 const GRADE_COL = { '위험': 'var(--color-bad)', '주의': 'var(--color-warn)', '관심': 'var(--cds-chart-muted)' };
+const gradeEmd = () => dash.params().gu === 'emd'; // 위험 등급 화면 단위: 읍면동(emd_risk) 또는 시군구(district_risk)
+const gradeSrc = () => dash.data(gradeEmd() ? 'emd_risk' : 'district_risk'), gradeUnit = () => gradeEmd() ? '읍면동' : '시군구';
 const pickGrade = (g) => dash.setParams({ grade: dash.params().grade === g ? null : g });
 const gradeCounts = (rows) => GRADES.map((g) => ({ grade: g, n: rows.filter((d) => d.grade === g).length }));
 dash.draw('grade-pie', (el) => {
-  const src = dash.data('district_risk');
+  const src = gradeSrc();
   if (!lgState(el, src)) return;
   el.replaceChildren();
   const data = gradeCounts(src.data), tot = src.data.length, sel = dash.params().grade || '';
   const S = Math.min(240, el.clientWidth), R = S / 2, svg = d3.select(el).append('svg').attr('width', el.clientWidth).attr('height', S)
-    .attr('role', 'img').attr('aria-label', '등급별 시군구 수 도넛 차트: ' + data.map((d) => d.grade + ' ' + d.n + '곳').join(', '));
+    .attr('role', 'img').attr('aria-label', '등급별 ' + gradeUnit() + ' 수 도넛 차트: ' + data.map((d) => d.grade + ' ' + d.n + '곳').join(', '));
   const g = svg.append('g').attr('transform', `translate(${el.clientWidth / 2},${R})`);
   const arcs = d3.pie().sort(null).value((d) => d.n).padAngle(0.015)(data), arc = d3.arc().innerRadius(R * 0.62).outerRadius((d) => R - (d.data.grade === sel ? 0 : 8));
   const tip = lgTip(el);
@@ -458,10 +460,10 @@ dash.draw('grade-pie', (el) => {
     .on('pointerleave', () => tip.hide());
   const c = sel ? data.find((d) => d.grade === sel) : { grade: '전체', n: tot };
   g.append('text').attr('text-anchor', 'middle').attr('dy', '-0.1em').style('font-size', '34px').style('font-weight', 700).style('fill', sel ? GRADE_COL[sel] : 'var(--color-fg)').style('font-variant-numeric', 'tabular-nums').text(c.n);
-  g.append('text').attr('text-anchor', 'middle').attr('dy', '1.4em').style('font-size', '13px').style('fill', 'var(--color-fg-muted)').text(c.grade + ' 시군구');
+  g.append('text').attr('text-anchor', 'middle').attr('dy', '1.4em').style('font-size', '13px').style('fill', 'var(--color-fg-muted)').text(c.grade + ' ' + gradeUnit());
 });
 dash.draw('grade-keys', (el) => {
-  const src = dash.data('district_risk');
+  const src = gradeSrc();
   if (src.status !== 'ok') return;
   const tot = src.data.length, sel = dash.params().grade || '';
   el.replaceChildren(...gradeCounts(src.data).map((d) => {
@@ -474,13 +476,43 @@ dash.draw('grade-keys', (el) => {
 });
 dash.draw('grade-title', (el) => {
   const g = dash.params().grade, where = lgWhere();
-  el.textContent = g ? where + ' ' + g + ' 등급 시군구' : where + ' 시군구 전체';
+  el.textContent = g ? where + ' ' + g + ' 등급 ' + gradeUnit() : where + ' ' + gradeUnit() + ' 전체';
+});
+dash.draw('grade-unit', (el) => {
+  el.replaceChildren(...[[null, '시군구'], ['emd', '읍면동']].map(([v, t]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    b.setAttribute('aria-pressed', String((dash.params().gu || null) === v));
+    b.onclick = () => dash.setParams({ gu: v, grade: null }); return b;
+  }));
+});
+dash.draw('grade-cap', (el) => {
+  el.textContent = gradeEmd()
+    ? `등급 기준은 "읍면동 위험" 메뉴와 같습니다. 고강도(30kA 이상) 낙뢰 밀도(회/km²·년)에 작은 동 보정(시군구 평균을 ${EMD_PRIOR_KM2}km²만큼 섞음)을 넣어, 선택 지역 안 상위 ${EMD_CUT[0] * 100}% 위험, ${EMD_CUT[1] * 100}%까지 주의. 위쪽 기간 선택을 따릅니다.`
+    : '종합 점수 = 낙뢰밀도 40 + 최대월 밀도 30 + 연도별 반복성 30. 낙뢰밀도는 연평균 건수 ÷ 면적(회/km²·년), 반복성은 그 해 밀도가 선택 지역 중앙값을 넘은 연수. 추세선은 연도별 건수입니다.';
+});
+dash.draw('grade-head', (el) => {
+  const cols = gradeEmd() ? ['순위', '읍면동', '등급', '고강도 밀도', '고강도', '50kA 이상', '전체 낙뢰', '최대 kA']
+    : ['순위', '시군구', '등급', '점수', '낙뢰밀도', '기간 합계', '연도별 추세', '최다 월', '반복성'];
+  const tr = document.createElement('tr');
+  for (const c of cols) { const th = document.createElement('th'); th.textContent = c; if (['시군구', '읍면동', '등급', '연도별 추세', '최다 월'].includes(c)) th.className = 'l'; tr.appendChild(th); }
+  el.replaceChildren(tr);
 });
 dash.draw('table', (tb) => {
-  const src = dash.data('district_risk');
+  const src = gradeSrc();
   tb.replaceChildren();
   if (src.status !== 'ok') return;
   const cls = { '위험': 'g1', '주의': 'g2', '관심': 'g3' }, g = dash.params().grade;
+  if (gradeEmd()) {
+    for (const d of g ? src.data.filter((r) => r.grade === g) : src.data) {
+      const tr = document.createElement('tr');
+      const cell = (v, l) => { const td = document.createElement('td'); if (l) td.className = 'l'; td.textContent = v; tr.appendChild(td); return td; };
+      cell(String(d.rank)); cell(d.key, true);
+      const p = document.createElement('span'); p.className = 'lg-pill ' + cls[d.grade]; p.textContent = d.grade; cell('', true).appendChild(p);
+      cell(d3.format('.3f')(d.hi_dens_adj)); cell(lgFmt(d.hi)); cell(lgFmt(d.ge50)); cell(lgFmt(d.strikes)); cell(d.max_ka ? d3.format('.1f')(d.max_ka) : '—');
+      tb.appendChild(tr);
+    }
+    return;
+  }
   for (const d of g ? src.data.filter((r) => r.grade === g) : src.data) {
     const tr = document.createElement('tr');
     const cell = (v, l) => { const td = document.createElement('td'); if (l) td.className = 'l'; td.textContent = v; tr.appendChild(td); return td; };

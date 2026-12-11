@@ -130,19 +130,17 @@
       <div class="grade-grid">
         <div class="lg-card grade-side">
           <h2 class="lg-h">등급 분포</h2>
-          <p class="lg-cap">조각이나 아래 등급을 누르면 그 등급 시군구만 목록에 나옵니다. 다시 누르면 전체.</p>
+          <span data-draw="grade-unit" class="seg" role="group" aria-label="등급 단위"></span>
+          <p class="lg-cap">조각이나 아래 등급을 누르면 그 등급만 목록에 나옵니다. 다시 누르면 전체.</p>
           <div class="lg-chart dash-skeleton" data-draw="grade-pie" style="min-height:240px"></div>
           <div class="grade-keys" data-draw="grade-keys" role="group" aria-label="등급 선택"></div>
         </div>
         <div class="lg-card">
           <h2 class="lg-h" data-draw="grade-title">시군구 목록</h2>
-          <p class="lg-cap">종합 점수 = 낙뢰밀도 40 + 최대월 밀도 30 + 연도별 반복성 30. 낙뢰밀도는 연평균 건수 ÷ 면적(회/km²·년), 반복성은 그 해 밀도가 선택 지역 중앙값을 넘은 연수. 추세선은 연도별 건수입니다.</p>
+          <p class="lg-cap" data-draw="grade-cap"></p>
           <div class="lg-tablewrap" style="max-height:640px;overflow-y:auto">
             <table class="lg-table">
-              <thead><tr>
-                <th>순위</th><th class="l">시군구</th><th class="l">등급</th><th>점수</th><th>낙뢰밀도</th><th>기간 합계</th>
-                <th class="l">연도별 추세</th><th class="l">최다 월</th><th>반복성</th>
-              </tr></thead>
+              <thead data-draw="grade-head"></thead>
               <tbody data-draw="table"></tbody>
             </table>
           </div>

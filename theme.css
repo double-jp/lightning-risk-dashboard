@@ -158,3 +158,4 @@ body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(-
 .brief-card .lg-lede + .lg-lede { margin-top: 8px; }
 .brief-card .lg-cap { margin: 10px 0 0; }
 .link-wrap { max-height: 360px; overflow-y: auto; margin: 10px 0 0; }
+.grade-side .seg{margin:2px 0 6px}
