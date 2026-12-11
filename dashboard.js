@@ -850,25 +850,14 @@ dash.draw('now-table', (el) => {
 });
 dash.draw('now-src', (el) => { const d = nowOf(); el.textContent = `기상청 초단기예보(시도청 소재지 격자, 앞으로 6시간, ${d ? d.base.slice(9, 11) + ':' + d.base.slice(11) + ' 발표' : '매시간'})와 기상청 낙뢰 관측. ${d ? d.at + ' 갱신' : ''}`; });
 
-// 지도 카드: 기상청 관측 낙뢰(최근 3시간, now.json pts) ↔ Windy 레이더. livemap 파라미터로 전환
+// 지도 카드: 기상청 관측 낙뢰(최근 3시간, now.json pts)와 Windy 레이더를 나란히, 둘 다 고른 지역에 맞춤
+const liveH = (W) => Math.round(Math.max(320, Math.min(520, W * 1.05)));
 const LIVE_AGE = [[60, '#d7301f', '1시간 이내'], [120, '#fc8d59', '1~2시간 전'], [181, '#fdcc8a', '2~3시간 전']];
-dash.draw('live-tabs', (el) => {
-  const cur = dash.params().livemap || 'kma';
-  el.replaceChildren(...[['kma', '기상청 관측 낙뢰'], ['windy', 'Windy 레이더']].map(([k, t]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(k === cur));
-    b.onclick = () => dash.setParams({ livemap: k === 'kma' ? null : k });
-    return b;
-  }));
-  const windy = cur === 'windy';
-  document.querySelector('.live-map').hidden = !windy;
-  document.querySelector('.live-lgt-wrap').hidden = windy;
-});
 dash.draw('now-map', (el) => {
-  if (dash.params().livemap === 'windy') return;
   const bnd = dash.data('sgg_bnd'), d = nowOf();
   if (!lgState(el, bnd)) return;
   el.replaceChildren();
-  const fc = bnd.data, W = el.clientWidth, H = Math.max(360, Math.min(560, W * 0.75));
+  const fc = bnd.data, W = el.clientWidth, H = liveH(W);
   const proj = d3.geoMercator().fitSize([W, H], fc), path = d3.geoPath(proj);
   const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', '최근 3시간 기상청 관측 낙뢰 위치 지도');
   lgZoom(el, svg, W, H);
@@ -888,4 +877,14 @@ dash.draw('now-map', (el) => {
     ? `${d.at} 기준 이 지도 안 낙뢰 ${pts.length.toLocaleString()}건 · 원 크기 = 강도(kA) · ` : `${d.at} 기준 최근 3시간 이 지역에 관측된 낙뢰가 없습니다.`;
   if (d && pts.length) for (const [, c, t] of LIVE_AGE) { const s = document.createElement('span'); s.className = 'live-dot'; s.style.background = c; leg.append(s, t + ' '); }
   el.appendChild(leg);
+});
+dash.draw('windy', (el) => {
+  const bnd = dash.data('sgg_bnd'), W = el.clientWidth || 480;
+  el.style.height = liveH(W) + 'px';
+  if (bnd.status !== 'ok') return;
+  const [[w, so], [e, n]] = d3.geoBounds(bnd.data), span = Math.max(e - w, (n - so) * 1.3);
+  const zoom = Math.max(4, Math.min(10, Math.floor(Math.log2(360 * W / (256 * span))))); // 고른 지역이 화면에 다 들어오는 확대 단계
+  const src = 'https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=m%2Fs'
+    + `&zoom=${zoom}&overlay=radar&product=radar&level=surface&lat=${((so + n) / 2).toFixed(2)}&lon=${((w + e) / 2).toFixed(2)}`;
+  if (el.getAttribute('src') !== src) el.setAttribute('src', src); // 같으면 다시 불러오지 않음
 });

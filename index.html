@@ -84,20 +84,22 @@
         <h2 class="lg-h">지금 한반도 낙뢰·레이더</h2>
         <p class="lg-cap">기상청 관측 낙뢰는 매시간 받은 최근 3시간 위치이고, Windy 레이더는 외부 서비스의 실시간 비구름입니다. 분 단위 실시간 낙뢰는 기상청 화면에서 보세요(다른 사이트 안에 띄울 수 없어 새 창으로 열림).
           <a class="lg-btn live-kma" href="https://radar.kma.go.kr/lightning/area_lightning.do" target="_blank" rel="noopener">기상청 우리동네 낙뢰정보 열기 ↗</a></p>
-        <div class="live-grid">
-          <div class="live-left">
-          <span data-draw="live-tabs" class="seg live-tabs" role="group" aria-label="지도 고르기"></span>
-          <div class="live-lgt-wrap"><div class="lg-chart live-lgt" data-draw="now-map"></div></div>
-          <iframe class="live-map" hidden title="Windy 실시간 레이더·낙뢰 지도" loading="lazy" referrerpolicy="no-referrer"
-            src="https://embed.windy.com/embed.html?type=map&amp;location=coordinates&amp;metricRain=mm&amp;metricTemp=%C2%B0C&amp;metricWind=m%2Fs&amp;zoom=6&amp;overlay=radar&amp;product=radar&amp;level=surface&amp;lat=36.0&amp;lon=127.8"></iframe>
-          </div>
+        <div class="live-maps">
+          <figure class="live-fig">
+            <figcaption class="live-h">기상청 관측 낙뢰 · 최근 3시간 · <span data-draw="sido-label">—</span></figcaption>
+            <div class="lg-chart live-lgt" data-draw="now-map"></div>
+          </figure>
+          <figure class="live-fig">
+            <figcaption class="live-h">Windy 레이더 · 실시간 · <span data-draw="sido-label">—</span></figcaption>
+            <iframe class="live-map" data-draw="windy" title="Windy 실시간 레이더 지도" referrerpolicy="no-referrer"></iframe>
+          </figure>
+        </div>
           <div class="live-brief" aria-live="polite">
             <h3 class="live-h">종합 상황 · <span data-draw="sido-label">—</span></h3>
             <p class="live-ment" data-draw="now-ment">—</p>
             <div class="lg-tablewrap"><table class="lg-table live-table" data-draw="now-table"></table></div>
             <p class="lg-cap live-src" data-draw="now-src">기상청 초단기예보(시도청 소재지 격자, 앞으로 6시간)와 기상청 낙뢰 관측, 매시간 갱신</p>
           </div>
-        </div>
       </div>
       <div class="lg-card" id="sec-trend">
         <h2 class="lg-h">월별 낙뢰 발생 추이</h2>
