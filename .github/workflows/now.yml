@@ -1,0 +1,45 @@
+# 매시간 시도별 초단기예보·최근 낙뢰를 받아 live 브랜치의 now.json 하나로 강제 푸시(main과 Pages는 건드리지 않음).
+# 앱은 raw.githubusercontent.com/<저장소>/live/now.json 을 읽음.
+name: 지금 상황 갱신
+
+on:
+  schedule:
+    - cron: "50 * * * *"  # 매시 50분(초단기예보는 30분 발표, 45분쯤부터 받을 수 있음)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: now-update
+
+jobs:
+  now:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: 받기
+        working-directory: pipeline
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+        run: |
+          mkdir -p ../live
+          python -X utf8 fetch_now.py ../live/now.json
+
+      - name: live 브랜치로 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd live
+          git init -q -b live
+          git add now.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "지금 상황 $(TZ=Asia/Seoul date +'%F %H:%M')"  # 늘 커밋 하나: 기록이 쌓이지 않음
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:live
