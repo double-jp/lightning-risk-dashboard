@@ -76,7 +76,7 @@ jobs:
         run: |
           mkdir state
           gzip -c work/kr_lightning_points.csv > state/kr_lightning_points.csv.gz
-          for f in kr_lightning_points_log.csv official_monthly_kr.csv alerts_raw_kr.csv outage_alerts_gn.csv; do
+          for f in kr_lightning_points_log.csv official_monthly_kr.csv alerts_raw_kr.csv alerts_months_kr.txt ioep_raw.csv outage_alerts_gn.csv; do
             [ -f work/$f ] && cp work/$f state/
           done
           cd state
