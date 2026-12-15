@@ -7,6 +7,7 @@ import sys
 
 from fetch_alerts import page, parse
 import calendar
+from datetime import date
 
 
 DONE = "alerts_months_kr.txt"  # 다 받은 달: 다음 실행에서 건너뜀(중간에 끊겨도 이어 받기)
@@ -41,7 +42,8 @@ def main():
                     break
                 n += 1
             save(out)
-            done.add(ym)
+            if d1 < date.today().isoformat():  # 진행 중인 달은 다음 실행에서 다시 받음
+                done.add(ym)
             with open(DONE, "w", encoding="utf-8") as f:
                 f.write(" ".join(sorted(done)))
             print(f"{ym} 누적 {len(out)}", flush=True)

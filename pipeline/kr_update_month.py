@@ -69,6 +69,11 @@ def main():
         ym = f"{t.year - 1}12" if t.month == 1 else f"{t.year}{t.month - 1:02d}"
     y, m = int(ym[:4]), int(ym[4:])
     last = date(y, m, calendar.monthrange(y, m)[1])
+    if last >= date.today():  # 진행 중인 달: 개별 관측·정전은 어제까지, 월 통계는 아직 없어 지난달까지
+        last = date.today() - timedelta(1)
+        oym = f"{y - 1}12" if m == 1 else f"{y}{m - 1:02d}"
+    else:
+        oym = ym
     for _ in range(3):  # 다음 회차는 실패한 6시간 창만 다시 받음
         run("lgt_points_download.py", "range", START.isoformat(), last.isoformat(), "--kr")
         miss = missing_windows(last)
@@ -76,7 +81,7 @@ def main():
             break
     if miss:
         sys.exit(f"개별 관측 6시간 창 {len(miss)}개를 못 받음(첫 창 {miss[0]}). 다시 실행하면 이어 받음.")
-    run("fetch_official.py", ym if os.path.exists("official_monthly_kr.csv") else "202201", ym, "--kr")
+    run("fetch_official.py", oym if os.path.exists("official_monthly_kr.csv") else "202201", oym, "--kr")
     run("kr_analyze.py")
     ok = all([try_run("fetch_alerts_kr.py", "202301", ym),  # 받은 달은 건너뜀
               try_run("-c", "import power_outages; power_outages.fetch()"),  # 행안부 정전정보 전체 → ioep_raw.csv
